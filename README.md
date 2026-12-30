@@ -61,15 +61,16 @@ The game now has its own icon and opens full screen. After it has opened once wi
 | `shop_ui.js` | Shop and real rewards |
 | `goods.js` | Things to buy and the first reward list |
 | `questions.js` | English, Maths and Science questions |
+| `questions2.js` | More questions, and lists you can add words to |
 | `heroes.js` | Hero stories |
-| `people.js` | Drawings of the heroes, soldiers and newer monsters |
-| `pets.js` | Drawings of the 15 animal companions |
+| `sprites.js` | The 16-bit pixel pictures |
+| `rig.js` | How characters move, and the island plants |
 | `pics.js` | Pictures used in the questions |
 | `combos.js` | Hero combos |
 | `views.js` | Lobby backgrounds and the player page |
 | `map.js` | Map, provinces and stage names |
 | `music.js` | Music and sounds |
-| `art.js` | The other drawings and the backgrounds |
+| `art.js` | Draws the pictures and the battlefield |
 | `sw.js` | Lets the game open offline |
 | `manifest.webmanifest`, `icon-*.png` | Home Screen name and icon |
 

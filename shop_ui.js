@@ -20,7 +20,7 @@ function shop(tab = stab) {
   const who = `<div class="models" aria-label="Choose a hero to dress">${P.own.map(k => `<button data-model="${k}" aria-pressed="${k === model}" aria-label="${DEF[k].n}">${svg(k, 58)}</button>`).join('')}</div>`;
   const view = `<div class="view">${P.glow[model] ? `<span class="glow" style="--g:${AURAS[P.glow[model]][3]}"></span>` : ''}${svg(model, 150)}<b>${DEF[model].n}</b></div>`;
   $('wares').className = 'wares ' + tab;
-  $('wares').innerHTML = tab === 'heroes' ? Object.entries(PREMIUM).map(([k, c]) => card('h:' + k, svg(k, 108), HERO[k].f, `${DEF[k].job}. ${DEF[k].t}`, P.own.includes(k), false, c)).join('')
+  $('wares').innerHTML = tab === 'heroes' ? Object.entries(PREMIUM).map(([k, c]) => card('h:' + k, svg(k, 108), HERO[k].f, `${heroStat(k)}${DEF[k].job}. ${DEF[k].t}`, P.own.includes(k), false, c)).join('')
     : tab === 'cloth' ? view + who + Object.entries(CLOTHS).map(([k, [n, t, c]]) => card('c:' + k, `<svg viewBox="26 46 48 40" width="92" height="76" aria-hidden="true">${drape(k)}</svg>`, n, t, has(k), P.wear[model] === k, c)).join('')
     : tab === 'aura' ? view + who + Object.entries(AURAS).map(([k, [n, t, c, col]]) => card('a:' + k, `<span class="orb" style="--g:${col}"></span>`, n, t, has(k), P.glow[model] === k, c)).join('')
     : tab === 'pets' ? Object.entries(PETS).map(([k, [n, t, c, w]]) => card('p:' + k, svg(k, 124) + `<i class="from">${w}</i>`, n, t, has(k), P.pet === k, c)).join('')
@@ -35,7 +35,7 @@ function buy(ware, sure) {
   }
   if (t === 'i' && (P.bag[k] || 0) >= 9) { $('shoptip').textContent = `Your bag is full of ${info[0]}. Use some first.`; return }
   if (P.coins < c) { SFX.bad(); return panel(`<div class="end"><h2>${esc(info[0])}</h2><p>This costs <b>${c} coins</b> and you have ${P.coins}. You need ${c - P.coins} more. Win battles, answer questions and learn hero stories to earn them.</p><button class="go" data-do="close">OK</button></div>`) }
-  if (!sure) return panel(`<div class="end"><div class="endart">${t === 'h' || t === 'p' ? svg(k, 120) : t === 'i' ? itemPic(k, 90) : t === 'c' ? `<svg viewBox="26 46 48 40" width="120" height="98" aria-hidden="true">${drape(k)}</svg>` : `<span class="orb" style="--g:${AURAS[k][3]}"></span>`}</div><h2>${esc(info[0])}</h2><p>Buy this for <b>${c} coins</b>? You will have ${P.coins - c} left.</p><button class="go" data-buy="${ware}">Buy</button><button class="alt" data-do="close">Not now</button></div>`);
+  if (!sure) return panel(`<div class="end"><div class="endart">${t === 'h' || t === 'p' ? svg(k, 120) : t === 'i' ? itemPic(k, 90) : t === 'c' ? `<svg viewBox="26 46 48 40" width="120" height="98" aria-hidden="true">${drape(k)}</svg>` : `<span class="orb" style="--g:${AURAS[k][3]}"></span>`}</div><h2>${esc(info[0])}</h2>${t === 'h' ? heroStat(k) : ''}<p>Buy this for <b>${c} coins</b>? You will have ${P.coins - c} left.</p><button class="go" data-buy="${ware}">Buy</button><button class="alt" data-do="close">Not now</button></div>`);
   P.coins -= c; if (t === 'h') P.own.push(k); else if (t === 'i') P.bag[k] = (P.bag[k] || 0) + 1; else P.has.push(k); if (t === 'c') { P.wear[model] = k; reDress(model) } if (t === 'a') P.glow[model] = k; if (t === 'p') P.pet = k;
   save(); closePanel(); flourish(R(7)); keepScroll(shop); confetti($('shop').querySelector(`[data-ware="${ware}"]`) || $('wares')); if (t === 'h') story(k, () => shop());
 }

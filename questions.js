@@ -104,7 +104,7 @@ Figurative language|"Her smile was sunshine." This is a...|metaphor|simile;quest
 Connectives|___ Markus was ill, he went to school.|Although|Because;So;Unless|Although introduces a surprising contrast.|🤒
 Connectives|You will miss the ferry to Bali ___ you hurry.|unless|because;although;so|Unless means "if you do not".|:ship:
 Agreement|Neither of the answers ___ correct.|is|are;were;be|Neither is singular in formal English.
-Punctuation|Which is punctuated correctly?|"Stop!" she shouted.|"Stop"! she shouted.;"Stop! she shouted."|The exclamation mark belongs inside the speech marks.
+Punctuation|Which is punctuated correctly?|"Stop!" she shouted.|"Stop"! she shouted.;"Stop! she shouted.";"Stop," she shouted!|The exclamation mark belongs inside the speech marks.
 Spelling|Which word is spelled correctly?|necessary|neccessary;necesary;neccesary|Necessary has one c and two s's.
 Homophones|Volcanic ash can ___ flights to Bali.|affect|effect;afect;effects|Affect is usually a verb. Effect is usually a noun.|:volcano:
 Reading|Rani checked the clock again, tapped her foot and sighed. Rani was...|impatient|delighted;frightened;proud|Checking the clock, foot tapping and sighing are clues.|🕒`],
@@ -282,11 +282,22 @@ const MATHS = [
 
 /* ---------- choosing the next question ---------- */
 const decks = {}, SUBJ = { e: 'English', s: 'Science', m: 'Maths' };
-function draw(sub, lv) {
-  const id = sub + lv; let d = decks[id];
-  if (!d || !d.length) d = decks[id] = shuf(sub === 'm' ? MATHS[lv] : BANK[sub][lv].split('\n'));
-  const it = d.pop(); let q;
-  if (sub === 'm') q = it();
-  else { const [k, t, a, w, x, v, say] = it.split('|'); q = { k, q: t, a: drawPics(a), w: w.split(';').map(drawPics), x, v: drawPics(v), say } }
+/* Each player has a memory of the questions already asked. It stays after the game is closed, so a question comes back only when most of the others were used. */
+const memo = {}, memKey = () => 'mm-asked-' + (typeof P !== 'undefined' && P && P.id || 'x');
+const memory = () => { const k = memKey(); if (!memo[k]) { try { memo[k] = JSON.parse(localStorage.getItem(k)) || {} } catch { memo[k] = {} } } return memo[k] };
+const tagOf = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) };
+const asked = q => { const m = memory(), k = q.sub + q.lv, l = m[k] = (m[k] || []).filter(x => x !== q.id); l.push(q.id); const max = q.sub === 'm' ? 120 : Math.floor(BANK[q.sub][q.lv].length * .8); if (l.length > max) l.splice(0, l.length - max); try { localStorage.setItem(memKey(), JSON.stringify(m)) } catch { } };
+function lineQ(it, lv) {
+  const [k, t, a, w, x, v, say] = it.split('|'), n = lv ? 3 : 2, wr = w[0] === '@' ? shuf(POOL[w.slice(1)]).slice(0, n) : w.split(';'); return { k, q: t, a: drawPics(a), w: wr.map(drawPics), x, v: drawPics(v), say, id: tagOf(t + '|' + a) }
+}
+function draw(sub, lv) { // take turns between the skills, then choose a question that was not asked lately
+  const id = sub + lv, old = memory()[id] || []; let q;
+  if (sub === 'm') for (let n = 0; n < 12; n++) { if (!(decks[id] || []).length) decks[id] = shuf(MATHS[lv]); q = decks[id].pop()(); q.id = tagOf(q.k + q.q + (q.v || '') + q.a); if (!old.includes(q.id)) break }
+  else {
+    const bank = BANK[sub][lv], by = decks['by' + id] = decks['by' + id] || bank.reduce((o, l) => { const k = l.split('|')[0]; (o[k] = o[k] || []).push(l); return o }, {});
+    const fresh = k => by[k].filter(l => { const p = l.split('|'); return !old.includes(tagOf(p[1] + '|' + p[2])) });
+    for (let n = 0; n < 60 && !q; n++) { if (!(decks[id] || []).length) decks[id] = shuf(Object.keys(by)); const l = fresh(decks[id].pop()); if (l.length) q = lineQ(pick(l), lv) }
+    q = q || lineQ(pick(bank), lv)
+  }
   q.sub = sub; q.lv = lv; return q;
 }

@@ -12,7 +12,8 @@ const LANDS = {
 const NEAR = ['100.3,6.6 101.8,6.2 103.2,5.2 103.5,4 103.5,2.5 104.2,1.4 103.5,1.35 102.2,2.1 101.2,3 100.5,4.4 100.2,5.8', '109.6,2 111.3,2.5 113,3.1 114,4.5 115.2,5.2 116.2,6.4 116.9,7 117.7,6.4 119.2,5.2 118.2,4.3 117.6,4.15 115.9,4.3 115.6,3.6 115,2.9 114.7,2 113.8,1.4 112.5,1.5 111.8,1 110.5,.9 109.8,1.3', '125,-9.3 125.9,-8.6 127.2,-8.35 126.5,-8.9 124.9,-9.75', '141,-2.6 143,-3.2 143,-9.2 141,-9.1'];
 const LL = (lon, lat) => [(lon - 94) * 20, (7.5 - lat) * 20];
 const soft = ps => ps.flatMap((p, i) => { const q = ps[(i + 1) % ps.length]; return [[p[0] * .78 + q[0] * .22, p[1] * .78 + q[1] * .22], [p[0] * .22 + q[0] * .78, p[1] * .22 + q[1] * .78]] }); // rounds the corners
-const ring = s => 'M' + soft(PT(s)).map(p => LL(...p).map(v => v.toFixed(1)).join(' ')).join('L') + 'z';
+const STEP = 2.5; // coastlines in square steps, like pixels
+const ring = s => { const q = soft(PT(s)).map(p => LL(...p)), g = v => Math.round(v / STEP); let d = '', a, b; q.concat([q[0]]).forEach(([x, y], i) => { if (!i) { a = g(x); b = g(y); d = `M${a * STEP} ${b * STEP}`; return } const [u, v] = q[i - 1], n = Math.ceil(Math.hypot(x - u, y - v) / STEP * 2) || 1; for (let k = 1; k <= n; k++) { const A = g(u + (x - u) * k / n), C = g(v + (y - v) * k / n); if (A !== a) d += `H${(a = A) * STEP}`; if (C !== b) d += `V${(b = C) * STEP}` } }); return d + 'z' };
 /* the seven island groups, west to east. at: where the label sits; box: the part of the map to zoom to */
 const ISLE = [
   { id: 'sumatra', n: 'Sumatra', c: '#5fa85a', at: [100.6, .4], box: [94.6, 6.3, 108.6, -6.6], f: 'Sumatra has Lake Toba, the largest lake in Indonesia. It lies inside an ancient volcano.', m: 'Talempong gong chimes, flute and drums' },
