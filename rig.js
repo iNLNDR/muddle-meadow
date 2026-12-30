@@ -3,9 +3,9 @@
 const HATS = { tortoise: 66, kangaroo: 64, puffer: 66, piper: 65, octopus: 62, crab: 61, bear: 62, lion: 66, kompeni: 69 }; // right edge of wide hats
 /* people: r and l say what each hand does (swing, gun, push, hold); h is the head box [left, right, chin], legs 0 means no walking feet */
 const BODY = {
-  frog: { skirt: 1, l: 'hold' }, tortoise: { l: 'still' }, firefly: { skirt: 1, l: 'hold' }, crab: {}, penguin: { skirt: 1, l: 'still' }, hedgehog: { r: 'gun' }, fox: { skirt: 1 }, wolf: { l: 'hold' }, bunny: { r: 'body' }, bat: { r: 'still', l: 'swing' }, squirrel: {}, elephant: { r: 'push' },
-  raven: {}, panda: { skirt: 1, l: 'still' }, owl: { skirt: 1, r: 'push' }, kangaroo: { l: 'swing' }, bear: {}, parrot: { skirt: 1, l: 'push' }, puffer: { r: 'push' }, cat: { skirt: 1, r: 'hold' }, dragon: { r: 'gun' }, octopus: {}, lion: {}, whale: { l: 'still' }, deer: { r: 'push', l: 'swing' }, heron: {},
-  dove: { r: 'push', l: 'still' }, gajah: {}, queen: { skirt: 1, r: 'push', l: 'swing' }, sultan: { r: 'push' }, spice: { skirt: 1 }, brave: { skirt: 1, l: 'hold' }, nurse: { r: 'push', l: 'swing' },
+  frog: { skirt: 1, l: 'hold' }, tortoise: { l: 'still', r: 'fix' }, firefly: { skirt: 1, l: 'hold' }, crab: {}, penguin: { skirt: 1, l: 'still' }, hedgehog: { r: 'gun' }, fox: { skirt: 1 }, wolf: { l: 'hold' }, bunny: { r: 'body' }, bat: { r: 'still', l: 'swing' }, squirrel: {}, elephant: { r: 'fix' },
+  raven: {}, panda: { skirt: 1, l: 'still' }, owl: { skirt: 1, r: 'fix' }, kangaroo: { l: 'swing' }, bear: {}, parrot: { skirt: 1, l: 'push' }, puffer: { r: 'push' }, cat: { skirt: 1, r: 'hold' }, dragon: { r: 'gun' }, octopus: {}, lion: {}, whale: { l: 'still' }, deer: { r: 'push', l: 'swing' }, heron: {},
+  dove: { r: 'push', l: 'still' }, gajah: {}, queen: { skirt: 1, r: 'fix', l: 'swing' }, sultan: { r: 'fix' }, spice: { skirt: 1 }, brave: { skirt: 1, l: 'hold' }, nurse: { r: 'push', l: 'swing' },
   kompeni: { l: 'gun', r: 'still', h: [14, 69, 49] }, cyclist: { legs: 0, r: 'still', l: 'still', h: [20, 63, 52] }, redcoat: { l: 'swing', r: 'still' }, baron: { l: 'swing', r: 'push', h: [14, 69, 46] }, governor: { l: 'swing', r: 'still', legs: 0, h: [10, 73, 45] }, piper: { l: 'push', r: 'still' }, brolly: { l: 'hold', r: 'swing', h: [28, 61, 46], legs: 70, mid: 47 }
 };
 function cutUp(k, img) { // which part each pixel belongs to
@@ -60,6 +60,7 @@ function person2(c, k, img, n, o) {
   const hand = (side, main) => { // the shoulder turns the whole arm, the elbow turns the lower half a little more
     const R = side === 'R', sd = R ? 1 : -1, m = b[R ? 'r' : 'l'] || (R ? 'swing' : 'still'), ax = R ? 55 : 28, X = bx, Y = by;
     if (m === 'still') { part(G2[side], main ? bx + mx * f : 0, main ? hop + my * .5 : o.cheer ? hop : 0, 0); return }
+    if (m === 'fix') { part(G2[side], X, Y, 0); return } // drawn close to the body, so it moves with the body
     if (m === 'body') { part(G2[side], X + mx * f * .5, Y, 0); return }
     const heavy = m !== 'swing', a = main ? sh * (heavy ? .4 : 1) : off * (heavy ? .35 : 1), ix = main ? mx * f : 0, iy = main ? my : off * -3;
     if (heavy || !G2[side + 1]) { part(G2[side], X + ix, Y + iy, a * sd, ax, 56); return }
