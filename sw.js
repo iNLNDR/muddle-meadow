@@ -1,6 +1,6 @@
 /* Lets the game open without internet after the first visit.
    It always tries the newest files first, and uses the saved copy only when offline. */
-const CACHE = 'muddle-meadow-7';
+const CACHE = 'muddle-meadow-8';
 const FILES = ['./', 'sprites.js', 'art.js', 'rig.js', 'pics.js', 'heroes.js', 'questions.js', 'questions2.js', 'music.js', 'map.js', 'goods.js', 'combos.js', 'views.js', 'game.js', 'shop_ui.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('muddle-meadow-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
