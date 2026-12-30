@@ -23,7 +23,7 @@ function shop(tab = stab) {
   $('wares').innerHTML = tab === 'heroes' ? Object.entries(PREMIUM).map(([k, c]) => card('h:' + k, svg(k, 108), HERO[k].f, `${DEF[k].job}. ${DEF[k].t}`, P.own.includes(k), false, c)).join('')
     : tab === 'cloth' ? view + who + Object.entries(CLOTHS).map(([k, [n, t, c]]) => card('c:' + k, `<svg viewBox="26 46 48 40" width="92" height="76" aria-hidden="true">${drape(k)}</svg>`, n, t, has(k), P.wear[model] === k, c)).join('')
     : tab === 'aura' ? view + who + Object.entries(AURAS).map(([k, [n, t, c, col]]) => card('a:' + k, `<span class="orb" style="--g:${col}"></span>`, n, t, has(k), P.glow[model] === k, c)).join('')
-    : tab === 'pets' ? Object.entries(PETS).map(([k, [n, t, c]]) => card('p:' + k, svg(k, 104), n, t, has(k), P.pet === k, c)).join('')
+    : tab === 'pets' ? Object.entries(PETS).map(([k, [n, t, c, w]]) => card('p:' + k, svg(k, 124) + `<i class="from">${w}</i>`, n, t, has(k), P.pet === k, c)).join('')
     : Object.entries(ITEMS).map(([k, [n, t, c]]) => `<button class="ware" data-ware="i:${k}">${itemPic(k, 74)}<b>${n}</b><small>${t}</small><em class="pr">${ic('coin', 20)}${c}</em>${P.bag[k] ? `<i class="cnt">You have ${P.bag[k]}</i>` : ''}</button>`).join('');
   $('shoptip').textContent = { heroes: 'Special heroes. They join only for coins.', cloth: 'Choose a hero, then tap a cloth to wear it or take it off.', aura: 'Choose a hero, then tap a glow to wear it or take it off.', pets: 'A companion walks with you and finds 3 sparks every 20 seconds.', items: 'Use items from the bag during a battle, up to 3 each time.' }[tab];
 }

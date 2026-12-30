@@ -2,16 +2,20 @@
 
 A learning game for children aged 3 to 12. Call the heroes of Indonesia, place them on the field and stop the Muddles. Answer English, Maths and Science questions to grow stronger.
 
-It is an original game. It runs in the browser, with nothing to install or build.
+Created by **inlndr**, 2026. It is an original game. It runs in the browser, with nothing to install or build.
 
 ## What is in the game
 
 - 116 stages in all 38 provinces of Indonesia, each on Easy, Normal and Hard
 - 4 age groups: Pre-school, Primary 1 and 2, Primary 3 and 4, Primary 5 and 6
+- 36 kinds of enemy: monsters, comic soldiers of the old empires, and monsters about real problems such as forest fires and plastic rubbish
+- Hero combos: shots that fly past a power hero pick up fire, water, thunder and more
 - A Tower with 50 floors and an Endless mode
 - 33 heroes to collect, each with a short story
-- A shop with heroes, cloths, glows, companions and items
+- 21 lobby backgrounds, 3 for each island group you make safe
+- A shop with heroes, cloths, glows, items and 15 animal companions from all over Indonesia
 - Real rewards that children ask for with coins and a grown-up approves with a 4-digit code
+- English, Maths and Science questions with Indonesian names, food, places and rupiah
 - Questions and stories read aloud, and easier letters
 
 ## Put it online with GitHub Pages
@@ -45,6 +49,7 @@ The game now has its own icon and opens full screen. After it has opened once wi
 - If there is no sound on an iPhone, turn off silent mode and raise the volume.
 - A grown-up should set the 4-digit reward code before a child plays. It keeps children out of the page, but it is not strong security.
 - The letters come from Google Fonts. Offline, the game may use the device's own letters.
+- The soldiers stand for the armies of the past, not for people today.
 - The map is simplified and the hero stories are short. Check them before using them for school.
 
 ## Files
@@ -57,9 +62,14 @@ The game now has its own icon and opens full screen. After it has opened once wi
 | `goods.js` | Things to buy and the first reward list |
 | `questions.js` | English, Maths and Science questions |
 | `heroes.js` | Hero stories |
+| `people.js` | Drawings of the heroes, soldiers and newer monsters |
+| `pets.js` | Drawings of the 15 animal companions |
+| `pics.js` | Pictures used in the questions |
+| `combos.js` | Hero combos |
+| `views.js` | Lobby backgrounds and the player page |
 | `map.js` | Map, provinces and stage names |
 | `music.js` | Music and sounds |
-| `art.js` | All the drawings |
+| `art.js` | The other drawings and the backgrounds |
 | `sw.js` | Lets the game open offline |
 | `manifest.webmanifest`, `icon-*.png` | Home Screen name and icon |
 
