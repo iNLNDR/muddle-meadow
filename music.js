@@ -13,7 +13,7 @@ const TUNES = {
 };
 const music = { on: null, step: 0, at: 0, vol: null, timer: 0 };
 const hz = (t, d, oct = 0) => { d--; const s = t.sc, n = s.length; return 440 * 2 ** ((t.root - 69 + s[((d % n) + n) % n] + 12 * (Math.floor(d / n) + oct)) / 12) };
-function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC } catch { return null } }
+function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume()?.catch?.(() => { }); return AC } catch { return null } }
 const waves = {}; // pulse waves: thin (.125), hollow (.25) and square (.5)
 function pulse(d) { if (!waves[d]) { const n = 24, re = new Float32Array(n), im = new Float32Array(n); for (let i = 1; i < n; i++) im[i] = 2 / (i * Math.PI) * Math.sin(i * Math.PI * d); waves[d] = AC.createPeriodicWave(re, im) } return waves[d] }
 // one voice. f may be a list, stepped through quickly the way old consoles faked chords and slides

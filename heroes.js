@@ -46,3 +46,40 @@ deer: ['Protector', 'Friends nearby take half damage from attacks up close'], he
 gajah: ['Guardian', 'Very strong. Holds the row and pushes back everything in front'], queen: ['Broadside', 'Her ships fire at every row at once'], sultan: ['Charge', 'Sends a war elephant down the row again and again'],
 spice: ['Spice cloud', 'A burning cloud that keeps hurting Muddles in three rows'], brave: ['Courage', 'Heals friends nearby and wakes them from any stun'], nurse: ['Chain', 'His message jumps from Muddle to Muddle']
 };
+
+/* Short stories for the younger age groups: [ages 3 to 6, ages 6 to 8]. The answer to the hero's question is always inside. */
+const SHORT = {
+  frog: ["Martha was only 17. She helped her father fight to free Maluku.", "Martha was only 17 when she joined her father in the fight to free Maluku. She was very brave."],
+  tortoise: ["Sultan Badaruddin kept his city safe beside the Musi River.", "Sultan Badaruddin lived in Palembang, beside the Musi River. He built strong walls there and made the Dutch ships turn back."],
+  firefly: ["Kartini loved books. She wanted girls to have the chance to learn.", "Kartini loved school, but she had to stop when she was about 12. She wrote letters asking for girls to have the chance to learn."],
+  crab: ["Ngurah Rai was a brave leader in Bali. The airport in Bali has his name.", "Ngurah Rai led the fighters of Bali over the mountains. Today the airport in Bali has his name."],
+  penguin: ["Dewi Sartika loved to teach. She opened a school for girls.", "Little Dewi Sartika liked to play at being a teacher. In 1904 she opened a school for girls in Bandung."],
+  hedgehog: ["Raja Haji was a leader of Riau. Riau was a rich port with many ships.", "Raja Haji was a leader of Riau, a rich port full of ships. He protected it when the Dutch attacked."],
+  fox: ["Cut Nyak Dhien was very brave. She led her people from the jungle.", "Cut Nyak Dhien came from Aceh. When her husband died, she led the fighters herself from the jungle."],
+  wolf: ["Pattimura was a leader in Maluku. His people took Fort Duurstede.", "The people of Maluku were tired of forced work. In 1817 Pattimura led them, and they took Fort Duurstede."],
+  bunny: ["Tjilik Riwut came from Kalimantan. His men flew down by parachute.", "Tjilik Riwut grew up by the rivers of Kalimantan. In 1947 he led a mission, and his men came down by parachute."],
+  bat: ["Bung Tomo had a strong voice. He spoke on the radio and said: be brave!", "In 1945 there was a big battle in Surabaya. Bung Tomo spoke on the radio and told the people to stay brave."],
+  squirrel: ["Herman Johannes was very good at physics and chemistry. That is science!", "Herman Johannes was very good at physics and chemistry. He used science to help his country."],
+  elephant: ["Sultan Ageng built canals to water the fields. Then more food could grow.", "Sultan Ageng ruled Banten, a busy port. He built canals to water the fields, so farmers could grow more food."],
+  raven: ["Frans Kaisiepo was born on Biak, an island in Papua.", "Frans Kaisiepo was born on Biak, an island in Papua. His face is on the 10,000 rupiah note."],
+  panda: ["Maria Maramis helped girls to learn. Her group was called PIKAT.", "Maria Maramis wanted girls and mothers to learn. In 1917 she helped to start a group called PIKAT."],
+  owl: ["Rohana loved to read and write. She made a newspaper for women.", "Rohana learned to read at home. In 1912 she started Soenting Melajoe, a newspaper written by women for women."],
+  kangaroo: ["Radin Inten was a young leader. He built his forts on the hills.", "Radin Inten became a leader when he was about 16. He built forts on the hills of Lampung to keep his people safe."],
+  bear: ["Sisingamangaraja led the Batak people, near big Lake Toba.", "Sisingamangaraja was a king of the Batak people, near Lake Toba. He fought for their freedom for almost 30 years."],
+  parrot: ["Malahayati was an admiral. An admiral leads a navy of ships.", "Malahayati was an admiral in Aceh. An admiral leads a navy. She led a brave group of women."],
+  puffer: ["Antasari was a prince. In 1859 he attacked a coal mine to free his land.", "Antasari was a prince who lived simply. In 1859 he attacked a Dutch coal mine, and many people joined him."],
+  cat: ["Supratman played the violin. He wrote our song, Indonesia Raya.", "Supratman wrote Indonesia Raya, our national anthem. He played it on the violin at the Youth Congress in 1928."],
+  dragon: ["Sultan Hasanuddin was so brave that people call him the Rooster of the East.", "Sultan Hasanuddin defended his port, Makassar. He was so brave that he is known as the Rooster of the East."],
+  octopus: ["Prince Diponegoro stood up for his people in a war of five years.", "Prince Diponegoro was angry about unfair taxes. He led his people in the Java War, which lasted five years."],
+  lion: ["Sudirman was a teacher. Then he became the leader of the army.", "Sudirman was a teacher before he led the army. He was very ill, but he still led his men through the forest."],
+  whale: ["Prince Nuku led a big fleet of boats across the sea.", "Prince Nuku wanted Tidore to be free. He led a great fleet of boats across the sea and won back his island."],
+  deer: ["Ki Hajar opened schools for children. 2 May is National Education Day.", "Ki Hajar started schools so that all children could learn. His birthday, 2 May, is National Education Day."],
+  heron: ["Pong Tiku lived in the high mountains. He sold coffee.", "Pong Tiku was a leader in the mountains of Toraja, and he traded coffee. He built forts on steep rocks to protect his people."],
+  dove: ["Zainuddin was a teacher in Lombok. He opened a school for girls.", "Zainuddin was a teacher in Lombok. In 1943 he opened a school for girls, which was unusual at that time."],
+  gajah: ["Gajah Mada made a big promise. It was called the Palapa Oath.", "Gajah Mada was a leader in Java about 700 years ago. He made a famous promise, the Palapa Oath, to bring the islands together."],
+  queen: ["Queen Kalinyamat was strong. She sent a big fleet of ships to Melaka.", "Queen Kalinyamat ruled Jepara, a busy port. She sent a fleet of ships to Melaka to help her friends."],
+  sultan: ["Sultan Iskandar Muda had many ships and many, many elephants.", "Iskandar Muda was a powerful Sultan of Aceh. People said that he owned about 900 elephants."],
+  spice: ["Sultan Baabullah waited around the fort for five years. Then he won.", "Sultan Baabullah wanted Ternate to be free. His people stayed around the Portuguese fort for five years, and then the Portuguese left."],
+  brave: ["Opu Daeng Risaju led a party for freedom. She never gave up.", "Opu Daeng Risaju led a party for freedom in Palopo. She was put in prison, but she never gave up."],
+  nurse: ["Silas Papare was a nurse. He cared for many people in Papua.", "Silas Papare was a nurse who cared for many people. He also wanted Papua to be free."]
+};

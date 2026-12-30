@@ -62,6 +62,7 @@ The game now has its own icon and opens full screen. After it has opened once wi
 | `goods.js` | Things to buy and the first reward list |
 | `questions.js` | English, Maths and Science questions |
 | `questions2.js` | More questions, and lists you can add words to |
+| `sfx.js` | Battle sounds: heroes, enemies, hits, winning and losing |
 | `heroes.js` | Hero stories |
 | `sprites.js` | The 16-bit pixel pictures |
 | `rig.js` | How characters move, and the island plants |

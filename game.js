@@ -132,7 +132,7 @@ function tidy(o) { // make any saved player safe to use, whatever version wrote 
   const p = fresh(), q = { ...p, ...o }, four = f => [0, 1, 2, 3].map(f); q.id = String(q.id).replace(/[^a-z0-9]/gi, '').slice(0, 40) || p.id; q.name = String(q.name).slice(0, 16) || 'Player'; q.av = DEF[q.av] ? q.av : 'frog'; q.lv = num(q.lv, 0, 3); q.hard = num(q.hard, 0, 2, 1); q.coins = Math.floor(num(q.coins, 0, 1e6)); q.ts = num(q.ts, 0, 9e15);
   if (!Array.isArray(o.own)) { let n = 1; for (const d of Array.isArray(o.done) ? o.done : []) while (d && d[n] && n < 20) n++; q.own = [...STARTERS, ...(o.team || []), ...(n > 1 ? Object.keys(DEF).filter(k => DEF[k].at < n) : [])] } // very old saves had no list of heroes
   if (o.ver !== 3) { q.old = o.done || null; q.done = [{}, {}, {}, {}]; q.ver = 3 } // the province map: every age group starts at level 1. The old stars stay in "old"
-  q.redo = four(i => num(q.redo?.[i], 0, 9e15));
+  q.redo = four(i => num(q.redo?.[i], 0, 9e15)); q.guess = four(i => Math.floor(num(q.guess?.[i], 0, 1e6)));
   q.done = four(i => Object.fromEntries(Object.entries(q.done?.[i] || {}).filter(([k]) => +k >= 1 && +k <= LAST).map(([k, v]) => [k, num(v, 0, 63)]))); q.floor = four(i => num(q.floor?.[i], 0, FLOORS)); q.best = four(i => num(q.best?.[i], 0, 9999));
   q.own = [...new Set([...STARTERS, ...q.own])].filter(k => DEF[k]); q.team = (Array.isArray(q.team) ? q.team : []).filter(k => q.own.includes(k)); if (!Array.isArray(q.miss)) q.miss = [];
   const map1 = (v, good) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => DEF[k] && good[x])); q.has = (Array.isArray(q.has) ? q.has : []).filter(k => CLOTHS[k] || AURAS[k] || PETS[k]); q.wear = map1(q.wear, CLOTHS); q.glow = map1(q.glow, AURAS); q.pet = PETS[q.pet] ? q.pet : ''; q.star = DEF[q.star] ? q.star : ''; q.bg = /^[0-6]-[0-2]$/.test(q.bg) ? q.bg : '';
@@ -317,11 +317,11 @@ function book() { // all heroes from west to east, then the Muddles
 let after = null; // what to do when a story closes
 function story(k, then) {
   const h = HERO[k], d = DEF[k], got = P.lore.includes(k); after = then || null;
-  panel(`<div class="end left story"><div class="sh">${liveBox(k, 130)}<div><h2>${h.f}</h2><p>${h.r}<br>${h.y}</p>${listen('story', 'Read me the story')}</div></div>
+  panel(`<div class="end left story"><div class="sh">${liveBox(k, 130)}<div><h2>${h.f}</h2><p>${h.r}${P.lv ? '<br>' + h.y : ''}</p>${listen('story', 'Read me the story')}</div></div>
   <div class="line" aria-label="${h.r}, seen from west to east"><span>Aceh</span><i><b style="left:${(h.lon - 95) / 46 * 100}%"></b></i><span>Papua</span></div>
-  ${h.s.map(t => `<p class="read">${t}</p>`).join('')}
+  ${(P.lv < 2 ? [SHORT[k][P.lv]] : h.s).map(t => `<p class="read ${P.lv < 2 ? 'big1' : ''}">${t}</p>`).join('')}
   <div class="lore">${got ? '<p><b>You answered the question about this story.</b></p>' : `<p class="loreq">${h.q}</p><div class="opts" style="--n:3">${shuf([h.a, ...h.w]).map(o => `<button data-lore="${o}" data-k="">${o}</button>`).join('')}</div><p id="lf" role="status">A right answer earns 10 coins. ${listen('lore', 'Read the question')}</p>`}</div>
-  <p class="ing">${heroStat(k)}<b>In the game:</b> ${d.t}. ${goodAt(k)} Costs ${price(k)} sparks. ${comboNote(k)}</p><button class="go" data-do="storyx">Close</button></div>`);
+  <p class="ing">${heroStat(k)}${P.lv ? `<b>In the game:</b> ${d.t}. ${P.lv > 1 ? `${goodAt(k)} Costs ${price(k)} sparks. ${comboNote(k)}` : ''}` : ''}</p><button class="go" data-do="storyx">Close</button></div>`);
   $('box').dataset.hero = k; if (autoRead()) { READ.what = ''; readOut('story') }
 }
 function loreAnswer(b) {
@@ -361,7 +361,7 @@ function helpDraw() { // one line for each type of enemy in this level: do we ha
 function helpAdd(k) { if (!P.own.includes(k)) return toggle(k); if (S.team.length >= TEAM) { const need = [...new Set(S.foes.map(typeOf))], keep = x => x === 'firefly' || need.some(t => canHelp(t).includes(x) && S.team.filter(y => canHelp(t).includes(y)).length === 1), out = S.team.slice().reverse().find(x => !keep(x)) || S.team[TEAM - 1]; S.team.splice(S.team.indexOf(out), 1) } toggle(k) }
 const mine = () => avail().filter(k => P.own.includes(k));
 function fillTeam() { const a = mine(), help = [...new Set((S.foes || []).map(typeOf))].map(t => canHelp(t).find(k => a.includes(k))).filter(Boolean); for (const k of ['frog', 'firefly', ...help, 'tortoise', 'penguin', 'fox', 'wolf', ...a]) if (S.team.length < TEAM && a.includes(k) && !S.team.includes(k)) S.team.push(k) }
-function say(k) { $('about').innerHTML = k ? `<b>${HERO[k].f}</b>, ${HERO[k].r}. ${DEF[k].t}. ${goodAt(k)} Costs ${price(k)} sparks. <i>${comboNote(k)}</i>` : `Pick ${TEAM} heroes. Tap one to add it or send it back.` }
+function say(k) { $('about').innerHTML = k ? `<b>${HERO[k].f}</b>, ${HERO[k].r}. ${DEF[k].t}. ${P.lv > 1 ? `${goodAt(k)} Costs ${price(k)} sparks. <i>${comboNote(k)}</i>` : ''}` : `Pick ${TEAM} heroes. Tap one to add it or send it back.` }
 function pickDraw() {
   const a = avail();
   $('slots').innerHTML = Array.from({ length: TEAM }, (_, i) => { const k = S.team[i]; return k ? `<button data-pick="${k}" aria-label="Take ${DEF[k].n} out">${liveTag(k)}</button>` : '<i></i>' }).join('');
@@ -379,61 +379,77 @@ function panel(html) { $('ov').hidden = false; duck(1); $('box').innerHTML = `<d
 const XI = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="4.500" stroke-linecap="round"/></svg>';
 function closeX() { // the X does the gentle thing for each pop-up
   const b = $('box'), g = s => b.querySelector(s);
-  if (Q) { Q = null; closePanel(); return } if (g('[data-boon]')) return g('[data-boon]').click(); // a boon is never lost: the first one is taken
+  if (Q) { if (Q.kind === 'boon') return; Q = null; closePanel(); return } if (g('[data-boon]')) return g('[data-boon]').click(); // a boon is never lost: the first one is taken
   const c = g('[data-do=storyx]') || g('[data-do=gdone]') || g('[data-do=close]'); if (c) return c.click(); if (G && G.over) { closePanel(); map(); return } draft = null; closePanel()
 }
 function closePanel() { $('ov').hidden = true; duck(0); hush() }
 
 /* ---------- questions ---------- */
 let Q = null, order = [];
-function nextQ(fit) {
+/* RANDOM TAPPING. Guessing never pays, and thinking is never punished:
+   1. answers open after a short reading time   2. a wrong answer shows why, and that question must then be answered again
+   3. very quick wrong answers in a row make the wait longer, and the question is read aloud   4. a child who is slow but stuck gets an easier question next
+   5. only a right answer on the first try earns a bonus   6. grown-ups see the number of quick guesses in the report */
+const GUESS = { row: 0, slow: 0, from: 0, ms: 0, id: 0 };
+function readFirst(root, text) { // the answers wait until there was time to read
+  const ms = Math.min(9000, (P.lv ? Math.min(3200, 900 + text.length * 18) : 1300) + Math.max(0, GUESS.row - 1) * 2200), id = ++GUESS.id; GUESS.from = performance.now(); GUESS.ms = ms; root.classList.add('wait'); root.style.setProperty('--w', ms + 'ms');
+  setTimeout(() => { if (GUESS.id === id) root.classList.remove('wait') }, ms);
+}
+const tooSoon = () => performance.now() - GUESS.from < GUESS.ms;
+function judge(ok, first) { // was that a guess?
+  const quick = performance.now() - GUESS.from < GUESS.ms + 900; if (ok) { GUESS.row = Math.max(0, GUESS.row - 1); if (first) GUESS.slow = 0 } else if (quick) { GUESS.row++; P.guess = P.guess || [0, 0, 0, 0]; P.guess[P.lv]++ } else { GUESS.row = 0; GUESS.slow++ }
+}
+const calmDown = () => GUESS.row >= 2 ? '<p class="slowly"><b>Slow down.</b> Listen or read first. The answers will open soon.</p>' : '';
+function holdGo(b) { const ms = P.lv ? 2600 : 1600; b.disabled = true; b.classList.add('fill'); b.style.setProperty('--w', ms + 'ms'); setTimeout(() => { b.disabled = false; b.classList.remove('fill'); if (b.isConnected) b.focus({ preventScroll: true }) }, ms) }
+function nextQ(fit, lv = P.lv) {
   const on = Object.keys(SUBJ).filter(k => P.subs[k]);
   const i = P.miss.findIndex(m => m.lv === P.lv && P.subs[m.sub] && (!fit || fit(m)) && m.wait-- <= 0);
   if (i >= 0) { const q = P.miss.splice(i, 1)[0]; q.again = 1; return q }
   order = order.filter(k => on.includes(k)); if (!order.length) order = shuf(on);
-  const sub = order.pop(); let q = draw(sub, P.lv); for (let n = 0; fit && !fit(q) && n < 25; n++) q = draw(sub, P.lv); asked(q); return q;
+  const sub = order.pop(); let q = draw(sub, lv); for (let n = 0; fit && !fit(q) && n < 25; n++) q = draw(sub, lv); asked(q); return q;
 }
 const isPic = t => t.startsWith('<svg') || !/[a-z0-9]/i.test(t) && /\p{Extended_Pictographic}/u.test(t);
 const sayQ = () => { READ.stop(); READ.what = ''; readOut('q') };
 function showQ() {
-  const q = Q.q = nextQ(); Q.tries = 0; Q.opts = shuf([q.a, ...q.w]);
+  const back = Q.redo, q = Q.q = back || nextQ(null, GUESS.slow >= 2 && P.lv ? P.lv - 1 : P.lv); if (!back && GUESS.slow >= 2) GUESS.slow = 0; Q.redo = null; Q.isRedo = !!back; Q.tries = 0; Q.opts = shuf([q.a, ...q.w]);
   const brief = Q.kind === 'brief', boon = Q.kind === 'boon', pic = q.v ? (/</.test(q.v) ? q.v : `<span class="${/[a-z]/i.test(q.v) ? 'big' : 'em'}">${q.v}</span>`) : '';
-  panel(`<header class="qh s-${q.sub}">${svg(brief ? 'deer' : boon ? 'gift' : Q.who, 54)}<div><b>${brief ? `Briefing: question ${Q.n + 1} of 3` : boon ? 'Answer to win a boon' : `Recruit ${DEF[Q.who].n}`}</b><span>${SUBJ[q.sub]}, ${q.k.toLowerCase()}${q.again ? ' (try again)' : ''}${P.streak > 1 ? `, ${P.streak} in a row!` : ''}</span></div><div class="dots" aria-label="${Q.got} of ${Q.need} done">${Array.from({ length: Q.need }, (_, i) => `<i class="${i < Q.got ? 'on' : ''}"></i>`).join('')}</div></header>
-  <div class="qb"><div class="qa"><h2 id="qt" data-read="q"></h2>${pic ? `<div class="pic">${pic}</div>` : ''}</div><div class="qo"><div class="opts ${Q.opts.some(o => o.length > 16 && !isPic(o)) ? 'long' : ''}" style="--n:${P.lv ? 2 : Q.opts.length}">${Q.opts.map((o, i) => `<div class="opt"><button data-o="${i}" class="${isPic(o) ? 'pico' : ''}"></button>${READ.ok && !isPic(o) ? `<button class="ear" data-read="o${i}" aria-label="Hear answer ${i + 1}">${EAR}</button>` : ''}</div>`).join('')}</div><div id="fb" aria-live="polite"></div></div></div>
-  <footer class="qf">${listen('q', 'Read to me')}<button data-do="cancel">${brief ? 'Skip to battle' : 'Not now'}</button></footer>`);
+  panel(`<header class="qh s-${q.sub}">${svg(brief ? 'deer' : boon ? 'gift' : Q.who, 54)}<div><b>${brief ? `Briefing: question ${Q.n + 1} of ${Q.need}` : boon ? 'Bonus question: win a boon' : `Recruit ${DEF[Q.who].n}`}</b><span>${SUBJ[q.sub]}, ${q.k.toLowerCase()}${back ? ' (now you answer it)' : q.again ? ' (try again)' : ''}${P.streak > 1 ? `, ${P.streak} in a row!` : ''}</span></div><div class="dots" aria-label="${Q.got} of ${Q.need} done">${Array.from({ length: Q.need }, (_, i) => `<i class="${i < Q.got ? 'on' : ''}"></i>`).join('')}</div></header>
+  <div class="qb"><div class="qa"><h2 id="qt" data-read="q"></h2>${pic ? `<div class="pic">${pic}</div>` : ''}</div><div class="qo"><div class="opts ${Q.opts.some(o => o.length > 16 && !isPic(o)) ? 'long' : ''}" style="--n:${P.lv ? 2 : Q.opts.length}">${Q.opts.map((o, i) => `<div class="opt"><button data-o="${i}" class="${isPic(o) ? 'pico' : ''}"></button>${READ.ok && !isPic(o) ? `<button class="ear" data-read="o${i}" aria-label="Hear answer ${i + 1}">${EAR}</button>` : ''}</div>`).join('')}</div><div id="fb" aria-live="polite">${calmDown()}</div></div></div>
+  <footer class="qf">${listen('q', 'Read to me')}${boon ? '' : `<button data-do="cancel">${brief ? 'Back to the map' : 'Not now'}</button>`}</footer>`);
+  if (boon) $('box').querySelector('.xw').remove(); // a bonus question must be answered
   $('qt').textContent = q.q;
   $('box').querySelectorAll('[data-o]').forEach((b, i) => { const o = Q.opts[i]; if (o.startsWith('<svg')) b.innerHTML = o; else b.textContent = o });
-  if (autoRead()) sayQ();
+  readFirst($('box').querySelector('.opts'), q.q + Q.opts.filter(o => !isPic(o)).join(' ')); if (autoRead() || GUESS.row >= 2 && READ.ok) sayQ();
 }
 function grade(q, ok) { // first try only: report, streak, and bring missed questions back later
   const key = P.lv + q.sub + q.k, r = P.log[key] = P.log[key] || [0, 0]; r[1]++; if (ok) r[0]++; if (G) { G.asked++; if (ok) G.right++ }
   P.streak = ok ? P.streak + 1 : 0; if (!ok) { P.miss.push({ ...q, wait: 4 }); P.miss = P.miss.slice(-20) } save();
 }
 function answer(i, b) {
-  const q = Q.q, ok = Q.opts[i] === q.a; if (Q.over || b.disabled) return; READ.stop();
-  if (!Q.tries) grade(q, ok);
+  const q = Q.q, ok = Q.opts[i] === q.a; if (Q.over || b.disabled) return; if (tooSoon()) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return } READ.stop(); judge(ok, !Q.tries && !Q.isRedo);
+  if (!Q.tries && !Q.isRedo) grade(q, ok);
   Q.tries++;
   const bs = [...$('box').querySelectorAll('[data-o]')];
   if (ok) {
-    b.classList.add('yes'); confetti(b); bs.forEach(x => x.disabled = true); if (Q.kind === 'trial' || Q.tries === 1) Q.got++; Q.over = 1; SFX.good();
+    b.classList.add('yes'); confetti(b); bs.forEach(x => x.disabled = true); if (Q.tries === 1 && !Q.isRedo) Q.clean = (Q.clean || 0) + 1; Q.got++; Q.over = 1; SFX.good();
     $('box').querySelectorAll('.dots i').forEach((d, n) => d.classList.toggle('on', n < Q.got));
-    fb(`<b>${pick(['Correct!', 'Yes, that is right!', 'Great thinking!', 'Sharp!'])}</b> `, q.x, Q.kind === 'boon' ? 'Choose your boon' : Q.kind === 'brief' ? Q.n < 2 ? 'Next question' : 'To battle!' : Q.got >= Q.need ? `Welcome ${DEF[Q.who].n}` : 'Next question');
+    fb(`<b>${pick(['Correct!', 'Yes, that is right!', 'Great thinking!', 'Sharp!'])}</b> `, q.x, Q.kind === 'boon' ? Q.clean ? 'Choose your boon' : 'Back to battle' : Q.kind === 'brief' ? Q.got < Q.need ? 'Next question' : 'To battle!' : Q.got >= Q.need ? `Welcome ${DEF[Q.who].n}` : 'Next question');
   } else {
     b.classList.add('no'); b.disabled = true; SFX.bad();
-    if (P.lv === 0 && bs.filter(x => !x.disabled).length > 1) { $('fb').innerHTML = '<p class="fb"><b>Good try.</b> Pick another one.</p>'; talk('Good try. Pick another one.') }
-    else { bs.forEach((x, n) => { x.disabled = true; if (Q.opts[n] === q.a) x.classList.add('yes') }); Q.over = 1; fb('<b>Not quite. Look at the answer.</b> ', q.x, Q.kind === 'boon' ? 'Back to battle' : Q.kind === 'brief' ? Q.n < 2 ? 'Next question' : 'To battle!' : 'Try another question') }
+    if (P.lv === 0 && bs.filter(x => !x.disabled).length > 1) { $('fb').innerHTML = '<p class="fb"><b>Good try.</b> Pick another one.</p>' + calmDown(); talk('Good try. Pick another one.'); readFirst($('box').querySelector('.opts'), '') }
+    else { bs.forEach((x, n) => { x.disabled = true; if (Q.opts[n] === q.a) x.classList.add('yes') }); Q.over = 1; Q.redo = q; fb('<b>Not quite. Look at the answer.</b> ', q.x, 'Now you answer it'); holdGo($('fb').querySelector('.go')) }
   }
   save();
 }
 function fb(h, x, btn) { $('box').querySelector('.qb').classList.add('over'); $('box').querySelector('.qf').hidden = true; $('fb').innerHTML = `<p class="fb">${h}<span></span></p>${listen('fb', 'Read this')}<button class="go" data-do="next">${btn}</button>`; $('fb').querySelector('span').textContent = x; const g = $('fb').querySelector('.go'); g.focus({ preventScroll: true }); g.scrollIntoView({ block: 'nearest' }); if (autoRead()) { READ.what = ''; readOut('fb') } }
 function afterQ() {
-  Q.over = 0; Q.n++;
-  if (Q.kind === 'brief') { if (Q.n < 3) return showQ(); return leaveBrief() }
-  if (Q.kind === 'boon') { const won = Q.got; Q = null; return won ? boons() : (closePanel(), tip('No boon this time. Hold on')) }
+  Q.over = 0; if (Q.redo) return showQ(); Q.n++; // a missed question comes straight back, so nobody gets past it by tapping
+  if (Q.kind === 'brief') return Q.got < Q.need ? showQ() : leaveBrief();
+  if (Q.kind === 'boon') { const won = Q.clean; Q = null; if (won) return boons(); closePanel(); G.en$ = Math.min(60, G.en$ + 5); return tip('You got it in the end: 5 sparks') }
   if (Q.got < Q.need) return showQ();
   const k = Q.who; Q = null; closePanel(); P.own.push(k); P.coins = Math.max(0, P.coins - coinPrice(k)); $('purse').textContent = `${P.coins} coins`; if (S.team.length >= TEAM) S.team.pop(); S.team.push(k); save(); chirp(k); pickDraw(); say(k); story(k);
 }
-function leaveBrief() { const got = Q.got; Q = null; closePanel(); begin(S.st, S.mode, S.n); G.en$ += got * 3; G.goldNext = got === 3; if (got) tip(got === 3 ? 'Perfect briefing! Extra sparks, and your first hero turns golden' : `Good briefing: ${got * 3} extra sparks`); cool() }
+function leaveBrief() { if (!Q || Q.got < Q.need) return; const got = Q.clean || 0; Q = null; closePanel(); begin(S.st, S.mode, S.n); G.en$ += got * 3; G.goldNext = got === 3; if (got) tip(got === 3 ? 'Perfect briefing! Extra sparks, and your first hero turns golden' : `Good briefing: ${got * 3} extra sparks`); cool() }
 
 /* ---------- boons in the endless night ---------- */
 const BOON = {
@@ -465,18 +481,19 @@ function quick(kind, x) { // x: the Muddle, or the kind of storm
   G.quick = { kind, x, q, mode, claim, opts, right: mode === 'tf' ? (claim === q.a ? 'True' : 'False') : q.a };
   const title = kind === 'weak' ? `Weak point: ${MUD[x.k].n}` : kind === 'boss' ? `Duel with ${MUD[x.k].n}` : kind === 'gift' ? 'Locked chest' : STORM[x].n, el = $('quick');
   const row = kind === 'weak' || kind === 'boss' ? x.r : 0; el.className = `${mode} k-${kind} ${row >= G.rows / 2 ? 'up' : ''}`;
-  el.innerHTML = `<div class="qt"><b>${title}</b><span>${SUBJ[q.sub]}${P.streak > 1 ? `, ${P.streak} in a row` : ''}</span>${listen('quick')}<button data-do="qx" class="xb" aria-label="Skip this question">${XI}</button></div><p id="qq" data-read="quick"></p><div class="qo2">${opts.map((o, i) => `<button data-q="${i}" class="${isPic(o) ? 'pico' : ''}" style="--i:${i}"></button>`).join('')}</div><div id="qf" aria-live="polite"></div>`;
+  el.innerHTML = `<div class="qt"><b>${title}</b><span>${SUBJ[q.sub]}${P.streak > 1 ? `, ${P.streak} in a row` : ''}</span>${listen('quick')}</div><p id="qq" data-read="quick"></p><div class="qo2">${opts.map((o, i) => `<button data-q="${i}" class="${isPic(o) ? 'pico' : ''}" style="--i:${i}"></button>`).join('')}</div><div id="qf" aria-live="polite"></div>`;
   $('qq').textContent = (q.v && !/</.test(q.v) ? q.v + '  ' : '') + q.q; if (q.v && /</.test(q.v)) $('qq').insertAdjacentHTML('afterbegin', q.v + ' '); if (claim) { const c = document.createElement('strong'); c.textContent = claim; $('qq').append(' ', c) }
   el.querySelectorAll('[data-q]').forEach((b, i) => { if (opts[i].startsWith('<svg')) b.innerHTML = opts[i]; else b.textContent = opts[i] });
+  $('qf').innerHTML = calmDown(); G.lastQ = G.t; readFirst(el.querySelector('.qo2'), q.q + (claim || opts.filter(o => !isPic(o)).join(' ')));
   el.hidden = false; hideTip(); duck(1); beep(kind === 'boss' ? [147, 139, 147, 220] : [440, 587, 880], .125, .06, .06);
-  if (autoRead()) { READ.what = ''; readOut('quick') }
+  if (autoRead() || GUESS.row >= 2 && READ.ok) { READ.what = ''; readOut('quick') }
 }
 function endQuick() { if (G) G.quick = null; $('quick').hidden = true; duck(!$('ov').hidden); hush() }
 function quickAnswer(i, b) {
-  const z = G && G.quick; if (!z || z.done) return; READ.stop(); const ok = z.opts[i] === z.right; z.done = 1; grade(z.q, ok);
+  const z = G && G.quick; if (!z || z.done) return; if (tooSoon()) { b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return } READ.stop(); const ok = z.opts[i] === z.right; z.done = 1; judge(ok, 1); grade(z.q, ok);
   $('quick').querySelectorAll('[data-q]').forEach((x, n) => { x.disabled = true; if (z.opts[n] === z.right) x.classList.add('yes'); else if (n === i) x.classList.add('no') });
   if (ok) { SFX.good(); confetti(b); const g = G; setTimeout(() => { if (G !== g || g.quick !== z) return; endQuick(); reward(z) }, 480) }
-  else { SFX.bad(); if (z.kind === 'boss') penalty(z.x); READ.stop(); $('qf').innerHTML = `<p></p>${listen('qf', 'Read this')}<button class="go" data-do="qx">Got it</button>`; $('qf').firstChild.textContent = (z.mode === 'tf' ? `The answer is ${z.q.a}. ` : '') + z.q.x; $('qf').lastChild.focus({ preventScroll: true }) }
+  else { SFX.bad(); if (z.kind === 'boss') penalty(z.x); READ.stop(); $('qf').innerHTML = `<p></p>${listen('qf', 'Read this')}<button class="go" data-do="qx">Got it</button>`; $('qf').firstChild.textContent = (z.mode === 'tf' ? `The answer is ${z.q.a}. ` : '') + z.q.x; holdGo($('qf').lastChild) }
 }
 function reward(z) {
   const power = P.streak >= 3 ? 1.5 : 1, seen = () => G.en.filter(e => !e.gone && e.x < G.cols + .4), hit = (e, d) => { e.fade = 0; if (e.under) { e.under = false; e.stun = 1 } hurt(e, d * power) }, bolt = e => G.fx.push({ bolt: 1, x: e.x, y: e.r, l: .45, s: Math.random() * 9 });
@@ -544,12 +561,12 @@ function place(r, c) {
 const puff = (x, r, col, n) => { for (let i = 0; i < n; i++) G.fx.push({ x, y: r + .5, vx: (Math.random() - .5) * 1.6, vy: -Math.random() * 1.6, l: .6, c: col, s: 3 + Math.random() * 4 }) };
 const word = (x, r, t, c = '#fff') => { if (G.fx.length < 90) G.fx.push({ word: t, x, y: r, l: .9, c }) };
 function hurt(e, d, shot) {
-  if (shot === 1 && e.k === 'brolly') { e.guard = (e.guard ?? 9) - d; e.hit = .08; if (e.guard <= 0) { e.k = 'mudlet'; word(e.x, e.r, 'Shield down!'); puff(e.x, e.r, '#ffd23f', 10) } return }
+  if (shot === 1 && e.k === 'brolly') { e.guard = (e.guard ?? 9) - d; e.hit = .08; sfx('block'); if (e.guard <= 0) { e.k = 'mudlet'; word(e.x, e.r, 'Shield down!'); puff(e.x, e.r, '#ffd23f', 10) } return }
   if (G.by && TYPES[typeOf(e.k)][3].includes(G.by)) { d *= 1.4; if (!(e.liked > G.t)) { e.liked = G.t + 4; word(e.x, e.r, 'Good match!', '#b6ff8a') } }
   if (e.mark > 0) d *= 2; if (shot !== 'cart') d = Math.min(d * G.dmg, e.max * (MUD[e.k].big ? .12 : .45)); // one blow never beats a healthy Muddle
-  e.hp -= d; e.hit = .12; if (e.k === 'mimic' && !e.rage && e.hp < e.max * .6 && e.hp > 0) { e.rage = 1; word(e.x, e.r, 'Raaargh!', '#ff6a5a'); eerie('laugh') } if (e.k === 'cyclist' && !e.flat && e.hp < e.max * .55 && e.hp > 0) { e.flat = 1; e.stun = Math.max(e.stun || 0, 1.2); word(e.x, e.r, 'Psssst! Flat tyre', '#fff'); puff(e.x, e.r, '#c9d2de', 8) } if (e.hp <= 0 && !e.gone) clean(e) }
+  e.hp -= d; e.hit = .12; if (d > .4) sfxHit(e); if (e.k === 'mimic' && !e.rage && e.hp < e.max * .6 && e.hp > 0) { e.rage = 1; word(e.x, e.r, 'Raaargh!', '#ff6a5a'); eerie('laugh') } if (e.k === 'cyclist' && !e.flat && e.hp < e.max * .55 && e.hp > 0) { e.flat = 1; e.stun = Math.max(e.stun || 0, 1.2); word(e.x, e.r, 'Psssst! Flat tyre', '#fff'); puff(e.x, e.r, '#c9d2de', 8) } if (e.hp <= 0 && !e.gone) clean(e) }
 function clean(e) { // a clean Muddle floats home in a bubble
-  e.gone = 1; if (G.meter < NEED && ++G.meter === NEED) tip('Moonbeam ready! Save it for a big group'); SFX.pop(); G.fx.push({ up: e.k, x: e.x, y: e.r, l: 1.8 }); puff(e.x, e.r, '#b6ff8a', 12); word(e.x, e.r, pick(MUD[e.k].eco ? ['Clean again!', 'Saved!', 'Lestari!', 'All clear!'] : MUD[e.k].who ? ['Go home!', 'Retreat!', 'Bye-bye!', 'Merdeka!'] : ['Banished!', 'Gone!', 'Vanquished!', 'Begone!'])); if (MUD[e.k].big) { G.shake = .6; for (let i = 0; i < 5; i++) puff(e.x + Math.random() - .5, e.r, pick(['#ffd23f', '#ef77a6', '#8fdcf0']), 8) }
+  e.gone = 1; if (G.meter < NEED && ++G.meter === NEED) tip('Moonbeam ready! Save it for a big group'); if (MUD[e.k].big) sfx('boss'); else sfx(MUD[e.k].who && !MUD[e.k].eco ? 'retreat' : 'poof'); G.fx.push({ up: e.k, x: e.x, y: e.r, l: 1.8 }); puff(e.x, e.r, '#b6ff8a', 12); word(e.x, e.r, pick(MUD[e.k].eco ? ['Clean again!', 'Saved!', 'Lestari!', 'All clear!'] : MUD[e.k].who ? ['Go home!', 'Retreat!', 'Bye-bye!', 'Merdeka!'] : ['Banished!', 'Gone!', 'Vanquished!', 'Begone!'])); if (MUD[e.k].big) { G.shake = .6; for (let i = 0; i < 5; i++) puff(e.x + Math.random() - .5, e.r, pick(['#ffd23f', '#ef77a6', '#8fdcf0']), 8) }
   if (e.k === 'twoble') for (const o of [-.15, .3]) G.en.push(foe('mudlet', e.r, e.x + o, .6));
   if (MUD[e.k].big) for (let i = 0; i < 4; i++) star(e.x - 1 + Math.random() * 2, e.r);
 }
@@ -564,15 +581,18 @@ function rainbow() { if (!G || G.meter < NEED || G.over || !$('ov').hidden || G.
 function step(dt) {
   G.t += dt; G.en$ = Math.min(60, G.en$ + dt * (P.lv > 1 ? .78 : .7) * G.inc * HARD[P.hard].inc);
   if (P.pet && (G.petT -= dt) <= 0) { G.petT = 20; G.en$ = Math.min(60, G.en$ + 3); word(.2, Math.floor(G.rows / 2), '+3', '#b6ff8a'); G.petHop = 1 } G.petHop = Math.max(0, (G.petHop || 0) - dt);
-  if (!G.quick) { // question events. Weak points and storms wait to be tapped; boss duels open by themselves
+  if (!G.quick) { // question events. They can be tapped early; when their time is almost up they open by themselves, so none is missed
+    const free = !G.hand && G.t - (G.lastQ ?? -99) > 9, late = G.en.find(e => e.weak > 0 && e.weak < .5 && !e.gone), orb = G.stars.find(s => (s.storm || s.gift) && s.l < .5);
+    if (free && late) { late.weak = 0; quick('weak', late); return } if (free && orb) { G.stars.splice(G.stars.indexOf(orb), 1); quick(orb.gift ? 'gift' : 'storm', orb.storm); return }
+    if (late) late.weak = .5; if (orb) orb.l = .5;
     const b = G.en.find(e => MUD[e.k].big && !e.gone && e.x < G.cols - .1 && e.hp / e.max < [.8, .55, .3][e.duels || 0]); if (b) { b.duels = (b.duels || 0) + 1; quick('boss', b); return }
-    if (G.t > G.weakAt) { const z = G.en.filter(e => ok(e) && !MUD[e.k].big && !(e.weak > 0) && e.x < G.cols - .3 && e.x > .8).sort((a, b) => b.hp - a.hp).slice(0, 3); if (z.length) { pick(z).weak = 11; G.weakAt = G.t + 15 + R(7); beep([784, 988], .125, .04, .07); if (!G.told) { G.told = 1; tip('A weak point! Tap the glowing ? for a critical hit') } } }
-    if (G.t > G.stormAt && G.en.length) { G.stormAt = G.t + (38 + R(14)) * (G.tw.storm || 1); G.stars.push({ storm: pick(['bolt', 'ice', 'fire', 'wind', ...(G.def.some(d => d.hp < d.max * .6) ? ['dawn', 'dawn'] : [])]), x: G.cols - .2, y: 0, to: R(G.rows) + .45, l: 15 }); if (!G.told2) { G.told2 = 1; tip('A storm orb! Tap it to answer and unleash it') } }
+    if (G.t > G.weakAt) { const z = G.en.filter(e => ok(e) && !MUD[e.k].big && !(e.weak > 0) && e.x < G.cols - .3 && e.x > .8).sort((a, b) => b.hp - a.hp).slice(0, 3); if (z.length) { pick(z).weak = 11; G.weakAt = G.t + 26 + R(10); beep([784, 988], .125, .04, .07); if (!G.told) { G.told = 1; tip('A weak point! Tap the glowing ? for a critical hit') } } }
+    if (G.t > G.stormAt && G.en.length) { G.stormAt = G.t + (46 + R(14)) * (G.tw.storm || 1); G.stars.push({ storm: pick(['bolt', 'ice', 'fire', 'wind', ...(G.def.some(d => d.hp < d.max * .6) ? ['dawn', 'dawn'] : [])]), x: G.cols - .2, y: 0, to: R(G.rows) + .45, l: 15 }); if (!G.told2) { G.told2 = 1; tip('A storm orb! Tap it to answer and unleash it') } }
   }
   for (const k in G.cd) if (G.cd[k] > 0) G.cd[k] -= dt;
   if ((G.omen -= dt) <= 0) { G.omen = 13 + Math.random() * 12; const k = pick(['howl', 'wind', 'bell', 'steps', 'hoot', 'moan', 'creak', ...(G.w ? ['thunder', 'laugh'] : [])]); eerie(k); if (k === 'thunder') G.flash = .5 }
   while (G.q.length && G.q[0].t <= G.t) { const s = G.q.shift(), e = foe(s.k, s.r, G.cols + .4); G.lastIn = G.t; if (s.el) { e.el = 1; e.hp = e.max *= 1.8 } G.en.push(e); if (MUD[s.k].big) { tip(`${s.k === 'boss' ? 'The ' : ''}${MUD[s.k].n} is here!`); G.shake = .5; beep([110, 98, 82, 78], .5, .1, .2); eerie('thunder'); G.flash = .5; play('boss') } else if (!G.rushed && G.q.length < G.total * .35) { G.rushed = 1; tip('They are coming. All of them') } }
-  if (G.t > G.giftAt) { G.giftAt = G.t + 45 + R(25); G.stars.push({ gift: 1, x: .6 + Math.random() * (G.cols - 1.2), y: -1, to: R(G.rows) + .45, l: 14 }) }
+  if (G.t > G.giftAt) { G.giftAt = G.t + 60 + R(25); G.stars.push({ gift: 1, x: .6 + Math.random() * (G.cols - 1.2), y: -1, to: R(G.rows) + .45, l: 14 }) }
   if (!G.en.length && G.q.length && G.q[0].t - G.t > 4) { const s = G.q[0].t - G.t - 4; G.q.forEach(q => q.t -= s * dt) }
   if ((G.next -= dt) <= 0) { G.next = P.lv ? 9 : 7; star(Math.random() * G.cols, R(G.rows)) }
   for (const s of G.stars.slice()) { s.y = Math.min(s.to, s.y + dt * .6); if (s.storm) s.x -= dt * .38; s.l -= dt; if (!s.gift && !s.storm && P.lv === 0 && s.l < 7) take(s); else if (s.l <= 0) G.stars.splice(G.stars.indexOf(s), 1) }
@@ -584,17 +604,17 @@ function step(dt) {
     if (d.k === 'firefly') { star(d.c + .5 + Math.random() * .4, d.r); did = 1 }
     else if (d.k === 'elephant') { if (seen(d.r, 3.7)) { G.en.slice().forEach(e => { if (e.r === d.r && e.x > d.c + .1 && e.x < d.c + 3.7) hurt(e, H) }); G.fx.push({ spray: 1, x: d.c + .9, y: d.r, l: .45 }); did = 1 } }
     else if (d.k === 'bunny') { if (seen(d.r)) { for (const o of [.8, .35]) G.shots.push({ r: d.r, y: d.r, x: d.c + o, k: d.k }); did = 1 } }
-    else if (d.k === 'fox') { z = near(0, -.3, 99).sort((a, b) => b.hp - a.hp)[0]; if (z) { hurt(z, H); G.fx.push({ slash: 1, x: z.x, y: z.r, l: .3 }); G.fx.push({ dash: 1, x: d.c + .6, to: z.x, y: d.r, l: .25 }); beep([900, 400], .125, .05, .04); did = 1 } }
-    else if (d.k === 'bat') { z = near(1, 0, 4); if (z.length) { z.forEach(e => { hurt(e, H); e.slow = 1.6 }); G.fx.push({ sonic: 1, x: d.c + .8, y: d.r, l: .6 }); beep([1400, 1100, 1400], .125, .03, .04); did = 1 } }
-    else if (d.k === 'raven') { z = G.en.filter(e => ok(e) && e.x < G.cols && !(e.mark > 0)).sort((a, b) => b.hp - a.hp)[0]; if (z) { z.mark = 5; hurt(z, H); word(z.x, z.r, 'Weak spot found!', '#c99aff'); beep([330, 311, 262], .125, .05, .07); did = 1 } }
-    else if (d.k === 'bear') { z = near(1, -.8, 2.3); if (z.length) { z.forEach(e => { hurt(e, H); if ((e.stuns = (e.stuns || 0) + 1) < 6) e.stun = MUD[e.k].big ? .5 : 1.4 }); G.shake = .2; G.fx.push({ ring: 2.2, x: d.c + 1, y: d.r, l: .4, c: '#d9b48a' }); word(d.c + 1, d.r, 'Slam!', '#ffb03a'); crunch(.25, 20); did = 1 } }
-    else if (d.k === 'dragon') { if (seen(d.r)) { near(0, -.2, 99).forEach(e => hurt(e, H)); G.fx.push({ fire: 1, x: d.c + .8, y: d.r, l: .6 }); crunch(.35, 5, .05); did = 1 } }
-    else if (d.k === 'gajah') { z = near(0, -.3, 1.7); if (z.length) { z.forEach(e => { hurt(e, H); push(e, .5) }); word(d.c + 1.2, d.r, 'Majapahit!', '#ffd23f'); G.shake = .12; crunch(.14, 18); did = 1 } }
-    else if (d.k === 'queen') { if (G.en.some(e => ok(e) && e.x < G.cols + .1 && e.x > d.c)) { for (let r = 0; r < G.rows; r++) G.shots.push({ r, y: d.r, x: d.c + .8, k: d.k }); crunch(.12, 14, .06); did = 1 } }
-    else if (d.k === 'sultan') { if (seen(d.r)) { G.rolls.push({ r: d.r, x: d.c + .5, hit: new Set(), d: d.gold ? H * 1.45 : H, k: 'eleph' }); beep([196, 233, 175], .5, .06, .09); did = 1 } }
+    else if (d.k === 'fox') { z = near(0, -.3, 99).sort((a, b) => b.hp - a.hp)[0]; if (z) { hurt(z, H); G.fx.push({ slash: 1, x: z.x, y: z.r, l: .3 }); G.fx.push({ dash: 1, x: d.c + .6, to: z.x, y: d.r, l: .25 }); did = 1 } }
+    else if (d.k === 'bat') { z = near(1, 0, 4); if (z.length) { z.forEach(e => { hurt(e, H); e.slow = 1.6 }); G.fx.push({ sonic: 1, x: d.c + .8, y: d.r, l: .6 }); did = 1 } }
+    else if (d.k === 'raven') { z = G.en.filter(e => ok(e) && e.x < G.cols && !(e.mark > 0)).sort((a, b) => b.hp - a.hp)[0]; if (z) { z.mark = 5; hurt(z, H); word(z.x, z.r, 'Weak spot found!', '#c99aff'); did = 1 } }
+    else if (d.k === 'bear') { z = near(1, -.8, 2.3); if (z.length) { z.forEach(e => { hurt(e, H); if ((e.stuns = (e.stuns || 0) + 1) < 6) e.stun = MUD[e.k].big ? .5 : 1.4 }); G.shake = .2; G.fx.push({ ring: 2.2, x: d.c + 1, y: d.r, l: .4, c: '#d9b48a' }); word(d.c + 1, d.r, 'Slam!', '#ffb03a'); did = 1 } }
+    else if (d.k === 'dragon') { if (seen(d.r)) { near(0, -.2, 99).forEach(e => hurt(e, H)); G.fx.push({ fire: 1, x: d.c + .8, y: d.r, l: .6 }); did = 1 } }
+    else if (d.k === 'gajah') { z = near(0, -.3, 1.7); if (z.length) { z.forEach(e => { hurt(e, H); push(e, .5) }); word(d.c + 1.2, d.r, 'Majapahit!', '#ffd23f'); G.shake = .12; did = 1 } }
+    else if (d.k === 'queen') { if (G.en.some(e => ok(e) && e.x < G.cols + .1 && e.x > d.c)) { for (let r = 0; r < G.rows; r++) G.shots.push({ r, y: d.r, x: d.c + .8, k: d.k }); did = 1 } }
+    else if (d.k === 'sultan') { if (seen(d.r)) { G.rolls.push({ r: d.r, x: d.c + .5, hit: new Set(), d: d.gold ? H * 1.45 : H, k: 'eleph' }); did = 1 } }
     else if (d.k === 'spice') { z = near(1, 0, 4.6); if (z.length) { z.forEach(e => { e.burn = 4; e.burnt = H; e.slow = Math.max(e.slow, 1) }); for (let i = 0; i < 9; i++) G.fx.push({ x: d.c + 1 + Math.random() * 3.6, y: d.r + .5 + (Math.random() - .5) * 2.2, vx: .3, vy: -.6, l: .6, c: pick(['#d9702a', '#8a3a24', '#ffb04a']), s: 6 + Math.random() * 7 }); did = 1 } }
     else if (d.k === 'brave') { z = G.def.filter(o => Math.abs(o.r - d.r) < 2 && Math.abs(o.c - d.c) < 2 && (o.stun > 0 || o.web > 0 || o.hp < o.max - .5)); if (z.length) { z.forEach(o => { o.hp = Math.min(o.max, o.hp + H); o.stun = 0; o.web = 0; word(o.c + .5, o.r, 'Courage!', '#ffe25a') }); did = 1 } }
-    else if (d.k === 'nurse') { let a = G.en.filter(e => ok(e) && e.r === d.r && e.x > d.c + .3 && e.x < G.cols + .1).sort((x, y) => x.x - y.x)[0], fx = d.c + .7, fy = d.r, hitn = new Set(); for (let i = 0; a && i < 4; i++) { hitn.add(a); G.fx.push({ zap: 1, x: fx, y: fy, x2: a.x, y2: a.r, l: .28 }); fx = a.x; fy = a.r; hurt(a, H * (1 - i * .16)); a = G.en.filter(e => ok(e) && !hitn.has(e) && Math.abs(e.r - fy) < 2.1 && Math.abs(e.x - fx) < 2.4).sort((x, y) => Math.hypot(x.x - fx, x.r - fy) - Math.hypot(y.x - fx, y.r - fy))[0] } if (hitn.size) { did = 1; beep([880, 1175, 988], .125, .04, .04) } }
+    else if (d.k === 'nurse') { let a = G.en.filter(e => ok(e) && e.r === d.r && e.x > d.c + .3 && e.x < G.cols + .1).sort((x, y) => x.x - y.x)[0], fx = d.c + .7, fy = d.r, hitn = new Set(); for (let i = 0; a && i < 4; i++) { hitn.add(a); G.fx.push({ zap: 1, x: fx, y: fy, x2: a.x, y2: a.r, l: .28 }); fx = a.x; fy = a.r; hurt(a, H * (1 - i * .16)); a = G.en.filter(e => ok(e) && !hitn.has(e) && Math.abs(e.r - fy) < 2.1 && Math.abs(e.x - fx) < 2.4).sort((x, y) => Math.hypot(x.x - fx, x.r - fy) - Math.hypot(y.x - fx, y.r - fy))[0] } if (hitn.size) { did = 1 } }
     else if (d.k === 'heron') { if (seen(d.r)) { G.shots.push({ r: d.r, y: d.r, x: d.c + .8, k: d.k, hit: new Set() }); did = 1 } }
     else if (d.k === 'dove') { G.en$ = Math.min(60, G.en$ + 1); word(d.c + .5, d.r, '+1', '#b6ff8a'); did = 1 }
     else if (d.k === 'crab') { if ((z = near(0, -.3, 1.5)).length) { hurt(z.sort((a, b) => a.x - b.x)[0], H); word(d.c + 1.2, d.r, 'Shoo!', '#ff9d86'); did = 1 } }
@@ -603,13 +623,13 @@ function step(dt) {
     else if (d.k === 'squirrel') { const e = G.en.filter(e => ok(e) && e.r === d.r && e.x > d.c + .4 && e.x < G.cols + .1).sort((a, b) => a.x - b.x)[0]; if (e) { G.shots.push({ r: d.r, y: d.r, x: d.c + .6, k: d.k, from: d.c + .6, to: Math.max(d.c + 1, e.x - .25), lob: 0 }); did = 1 } }
     else if (d.k === 'parrot') { const e = G.en.filter(e => ok(e) && e.x < G.cols).sort((a, b) => a.x - b.x)[0]; if (e) { G.shots.push({ r: d.r, y: d.r, x: d.c + .7, k: d.k, go: e }); did = 1 } }
     else if (d.k === 'panda') { z = G.def.filter(o => Math.abs(o.r - d.r) < 2 && Math.abs(o.c - d.c) < 2 && o.hp > 0 && o.hp < o.max - .5); if (z.length) { z.forEach(o => { o.hp = Math.min(o.max, o.hp + H); word(o.c + .5, o.r, 'Restored', '#8be0c0') }); did = 1 } }
-    else if (d.k === 'cat') { z = near(0, 0, 4.5).filter(e => !(e.nap > 0) && (e.naps || 0) < 4).sort((a, b) => a.x - b.x)[0]; if (z) { z.nap = MUD[z.k].big ? .8 : 2.8; z.naps = (z.naps || 0) + 1; word(z.x, z.r, 'Zzz', '#c3b4e6'); word(d.c + .6, d.r, '♪', '#ffd23f'); beep([659, 622, 494, 523], .125, .05, .11); did = 1 } }
-    else if (d.k === 'kangaroo') { z = near(0, -.3, 1.5); if (z.length) { z.forEach(e => { hurt(e, H); push(e, 1.6) }); word(d.c + 1.2, d.r, 'Knockback!', '#ffd23f'); beep([160, 90], .5, .08, .06); crunch(.08, 10); did = 1 } }
+    else if (d.k === 'cat') { z = near(0, 0, 4.5).filter(e => !(e.nap > 0) && (e.naps || 0) < 4).sort((a, b) => a.x - b.x)[0]; if (z) { z.nap = MUD[z.k].big ? .8 : 2.8; z.naps = (z.naps || 0) + 1; word(z.x, z.r, 'Zzz', '#c3b4e6'); word(d.c + .6, d.r, '♪', '#ffd23f'); did = 1 } }
+    else if (d.k === 'kangaroo') { z = near(0, -.3, 1.5); if (z.length) { z.forEach(e => { hurt(e, H); push(e, 1.6) }); word(d.c + 1.2, d.r, 'Knockback!', '#ffd23f'); did = 1 } }
     else if (d.k === 'octopus') { if ((z = near(1, -1.7, 1.7)).length) { z.forEach(e => hurt(e, H)); G.fx.push({ ring: 1.7, x: d.c + .5, y: d.r, l: .5, c: '#8fdcf0' }); did = 1 } }
     else if (d.k === 'lion') { if (G.en.length) { G.fx.push({ ring: 1.5, x: d.c + .5, y: d.r, l: .6, c: '#ffd23f' }); did = 1 } }
-    else if (d.k === 'whale') { if (seen(d.r)) { near(0, 0, 99).forEach(e => { hurt(e, H); push(e, .9) }); G.fx.push({ wave: 1, x: d.c + 1, y: d.r, l: .9 }); crunch(.7, 7, .06); did = 1 } }
+    else if (d.k === 'whale') { if (seen(d.r)) { near(0, 0, 99).forEach(e => { hurt(e, H); push(e, .9) }); G.fx.push({ wave: 1, x: d.c + 1, y: d.r, l: .9 }); did = 1 } }
     else { const rs = d.k === 'owl' ? [d.r - 1, d.r, d.r + 1].filter(r => r >= 0 && r < G.rows) : [d.r]; if (rs.some(r => seen(r))) { rs.forEach(r => G.shots.push({ r, y: d.r, x: d.c + .8, k: d.k, ch: pick('ABCDEFGH123456'.split('')) })); did = 1 } }
-    if (did) { d.cd = D.every; d.bump = 1 }
+    if (did) { d.cd = D.every; d.bump = 1; sfx(d.k) }
   }
   G.by = 0; G.def = G.def.filter(d => d.hp > 0);
   for (const s of G.shots) { G.by = s.k;
@@ -619,11 +639,11 @@ function step(dt) {
     s.x += dt * (DEF[s.k].fly || 3); s.y += (s.r - s.y) * Math.min(1, dt * 7); const e = G.en.find(e => ok(e) && e.r === s.r && Math.abs(e.x - s.x) < .32); if (e && s.hit) { if (!s.hit.has(e)) { s.hit.add(e); puff(e.x, e.r, '#dfe7ef', 4); hurt(e, hitOf(s.k), 1); zap(s, e, hitOf(s.k)) } } else if (e) { s.dead = 1; if (s.k === 'penguin') e.slow = 3; puff(s.x, s.r, s.k === 'penguin' ? '#fff' : s.k === 'bunny' ? '#e2b64a' : '#b6ff6a', 3); hurt(e, hitOf(s.k), 1); zap(s, e, hitOf(s.k)) }
   }
   G.shots = G.shots.filter(s => !s.dead && s.x < G.cols + .6);
-  for (const o of G.rolls) { G.by = o.k === 'eleph' ? 'sultan' : 'hedgehog'; o.x += dt * 4; for (const e of G.en) if (!e.gone && e.r === o.r && Math.abs(e.x - o.x) < .45 && !o.hit.has(e)) { o.hit.add(e); hurt(e, o.d); word(e.x, e.r, 'Bonk!') } } G.rolls = G.rolls.filter(o => o.x < G.cols + .8); G.by = 0;
-  for (const b of G.bombs) { b.lob += dt / 1.2; if (b.lob >= 1) { b.dead = 1; G.def.forEach(o => { if (Math.abs(o.r - b.r) < 2 && Math.abs(o.c - b.to) < 2) { const hit = o.r === b.r && o.c === b.to; if (b.pie && !hit) return; { const safe = SHIELD.includes(o.k); if (safe && hit) word(o.c + .5, o.r, 'Blocked!', '#8fdcf0'); o.hp -= Math.min(o.max * .6, (b.nut ? 1.6 : b.pie ? 2.2 : hit ? 4 : 1.5) * (b.f || 1) * (safe ? .5 : 1)) } o.shake = 1 } }); G.fx.push({ ring: b.pie ? .8 : 1.5, x: b.to + .5, y: b.r, l: .45, c: b.pie ? '#8a5a34' : '#ff9a3a' }); for (let i = 0; i < 3; i++) puff(b.to + .5, b.r, pick(b.pie ? ['#8a5a34', '#b88a5a'] : ['#ff9a3a', '#ffe27a']), 5); G.shake = .15; crunch(.3, 14) } } G.bombs = G.bombs.filter(b => !b.dead);
+  for (const o of G.rolls) { G.by = o.k === 'eleph' ? 'sultan' : 'hedgehog'; o.x += dt * 4; for (const e of G.en) if (!e.gone && e.r === o.r && Math.abs(e.x - o.x) < .45 && !o.hit.has(e)) { o.hit.add(e); hurt(e, o.d); sfx('knock'); word(e.x, e.r, 'Bonk!') } } G.rolls = G.rolls.filter(o => o.x < G.cols + .8); G.by = 0;
+  for (const b of G.bombs) { b.lob += dt / 1.2; if (b.lob >= 1) { b.dead = 1; G.def.forEach(o => { if (Math.abs(o.r - b.r) < 2 && Math.abs(o.c - b.to) < 2) { const hit = o.r === b.r && o.c === b.to; if (b.pie && !hit) return; { const safe = SHIELD.includes(o.k); if (safe && hit) { word(o.c + .5, o.r, 'Blocked!', '#8fdcf0'); sfx('block') } o.hp -= Math.min(o.max * .6, (b.nut ? 1.6 : b.pie ? 2.2 : hit ? 4 : 1.5) * (b.f || 1) * (safe ? .5 : 1)) } o.shake = 1 } }); G.fx.push({ ring: b.pie ? .8 : 1.5, x: b.to + .5, y: b.r, l: .45, c: b.pie ? '#8a5a34' : '#ff9a3a' }); for (let i = 0; i < 3; i++) puff(b.to + .5, b.r, pick(b.pie ? ['#8a5a34', '#b88a5a'] : ['#ff9a3a', '#ffe27a']), 5); G.shake = .15; sfx('thump'); sfx('splat') } } G.bombs = G.bombs.filter(b => !b.dead);
   for (const m of G.mud) {
     if (m.back) { m.x += dt * 3.4; const e = G.en.find(e => ok(e) && e.r === m.r && Math.abs(e.x - m.x) < .35); if (e) { m.dead = 1; hurt(e, hitOf('wolf')); puff(m.x, m.r, '#fff', 5) } else if (m.x > G.cols + .5) m.dead = 1; continue }
-    m.x -= dt * 2.1; const d = at(m.r, Math.floor(m.x)); if (!d) continue; const safe = SHIELD.includes(d.k); d.hp -= SHOT[m.z][0] * (m.f || 1) * (safe ? .5 : 1); if (safe) { if (d.k !== 'wolf') word(d.c + .5, d.r, 'Blocked!', '#8fdcf0') } else { d.shake = 1; if (SHOT[m.z][2]) d.web = Math.max(d.web || 0, 1.8) } puff(m.x, m.r, SHOT[m.z][1], 6);
+    m.x -= dt * 2.1; const d = at(m.r, Math.floor(m.x)); if (!d) continue; const safe = SHIELD.includes(d.k); sfx(d.k === 'wolf' ? 'bounce' : safe ? 'block' : 'splat'); d.hp -= SHOT[m.z][0] * (m.f || 1) * (safe ? .5 : 1); if (safe) { if (d.k !== 'wolf') word(d.c + .5, d.r, 'Blocked!', '#8fdcf0') } else { d.shake = 1; if (SHOT[m.z][2]) d.web = Math.max(d.web || 0, 1.8) } puff(m.x, m.r, SHOT[m.z][1], 6);
     if (d.k === 'wolf') { m.back = 1; word(d.c + .9, d.r, 'Bounce!', '#ffe27a') } else m.dead = 1 }
   G.mud = G.mud.filter(m => !m.dead && m.x > 0);
   for (const e of G.en) {
@@ -631,33 +651,33 @@ function step(dt) {
     const c = Math.floor(e.x - .3), d = ['balloon', 'plane', 'smog'].includes(e.k) || e.fade > 0 || c < 0 ? null : at(e.r, c); e.eat = !!d;
     if (e.under) { e.x -= dt * MUD[e.k].sp * LV[P.lv].sp * G.spx; if (e.x < G.cols * .42) { e.under = false; e.stun = 1; word(e.x, e.r, 'Burst!', '#d9b48a'); puff(e.x, e.r, '#6a4a30', 14); G.shake = .2; crunch(.3, 22) } continue }
     if (e.k === 'ghost') { e.fd -= dt; if (e.fade > 0) { e.fade -= dt } else if (e.fd <= 0 && e.x < G.cols) { e.fade = 1.5; e.fd = 4.8; if (Math.random() < .4) eerie('moan') } }
-    if (e.tea > 0) { e.tea -= dt; if (e.tea <= 0) { e.hp = Math.min(e.max, e.hp + e.max * .15); word(e.x, e.r, 'Splendid!', '#fff') } continue }
+    if (e.tea > 0) { e.tea -= dt; if (e.tea <= 0) { e.hp = Math.min(e.max, e.hp + e.max * .15); word(e.x, e.r, 'Splendid!', '#fff'); sfx('revive') } continue }
     if (e.k === 'redcoat' && e.cd <= 0 && e.x < G.cols - .5) { e.cd = 9; e.tea = 2.4; word(e.x, e.r, 'Tea time!', '#fff'); continue }
     e.rush -= dt; if (e.k === 'logger' && e.cd <= 0 && e.x < G.cols && !d) { e.cd = 7; e.rush = 1.6; word(e.x, e.r, 'Brrrrm!', '#ffb03a'); crunch(.25, 30, .04) }
     if (e.k === 'piper' && e.cd <= 0 && e.x < G.cols) { const z = G.en.filter(o => !o.gone && Math.abs(o.r - e.r) < 2 && Math.abs(o.x - e.x) < 2.6); if (z.length > 1) { e.cd = 7; z.forEach(o => { o.rush = 2.2 }); word(e.x, e.r, 'Hooooonk!', '#fff'); G.fx.push({ ring: 2, x: e.x, y: e.r, l: .5, c: '#ffe27a' }); beep([392, 440, 392, 349], .125, .05, .1) } }
-    if (e.k === 'hoax' && e.cd <= 0 && e.x < G.cols - .5 && !d) { e.cd = 7.5; puff(e.x, e.r, '#7ad8e8', 8); let n; do n = R(G.rows); while (n === e.r); e.r = n; puff(e.x, e.r, '#7ad8e8', 8); word(e.x, e.r, pick(['Fake news!', 'Trust me!', 'Share this!']), '#ff8a9a') }
+    if (e.k === 'hoax' && e.cd <= 0 && e.x < G.cols - .5 && !d) { e.cd = 7.5; puff(e.x, e.r, '#7ad8e8', 8); let n; do n = R(G.rows); while (n === e.r); e.r = n; puff(e.x, e.r, '#7ad8e8', 8); word(e.x, e.r, pick(['Fake news!', 'Trust me!', 'Share this!']), '#ff8a9a'); sfx('warp') }
     if (e.k === 'smog') G.def.forEach(o => { if (o.r === e.r && Math.abs(o.c + .5 - e.x) < 1.6) o.web = Math.max(o.web || 0, .4) });
-    if (e.k === 'galleon' && e.cd <= 0 && e.x < G.cols - .2) { const z = shuf(G.def.filter(o => o.c < e.x - .8)).slice(0, 2); e.cd = 7.5; z.forEach(o => G.bombs.push({ f: throwOf(e.k), from: e.x, to: o.c, fr: e.r, r: o.r, lob: 0, pie: 1 })); if (z.length) { word(e.x, e.r, 'Where are the spices?', '#ffe27a'); crunch(.2, 12, .06) } }
-    if (e.k === 'palm' && e.cd <= 0 && e.x < G.cols && (e.grow || 0) < 5) { e.cd = 5; e.grow = (e.grow || 0) + 1; const b = e.max * .14; e.max += b; e.hp += b; word(e.x, e.r, 'Growing!', '#b6ff8a') }
+    if (e.k === 'galleon' && e.cd <= 0 && e.x < G.cols - .2) { const z = shuf(G.def.filter(o => o.c < e.x - .8)).slice(0, 2); e.cd = 7.5; z.forEach(o => G.bombs.push({ f: throwOf(e.k), from: e.x, to: o.c, fr: e.r, r: o.r, lob: 0, pie: 1 })); if (z.length) { word(e.x, e.r, 'Where are the spices?', '#ffe27a'); sfx('thump') } }
+    if (e.k === 'palm' && e.cd <= 0 && e.x < G.cols && (e.grow || 0) < 5) { e.cd = 5; e.grow = (e.grow || 0) + 1; const b = e.max * .14; e.max += b; e.hp += b; word(e.x, e.r, 'Growing!', '#b6ff8a'); sfx('grow') }
     if (e.k === 'wildfire' && e.cd <= 0 && e.x < G.cols - .5 && !e.small) { e.cd = 9; const n = [e.r - 1, e.r + 1].filter(r => r >= 0 && r < G.rows); if (n.length) { const o = foe('wildfire', pick(n), e.x + .3, .45); o.small = 1; G.en.push(o); word(e.x, e.r, 'Whoosh!', '#ff9a3a'); for (let i = 0; i < 3; i++) puff(o.x, o.r, pick(['#ff7a2a', '#ffe27a']), 5); crunch(.2, 16, .05) } }
-    if (e.k === 'corruptor' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => Math.abs(o.r - e.r) < 2 && o.c < e.x && !(o.stun > 0)); if (z.length) { const o = pick(z); e.cd = 7; o.stun = 2.4; word(e.x, e.r, 'Psst, take this', '#b6ff8a'); word(o.c + .5, o.r, 'No, thank you!', '#fff') } }
+    if (e.k === 'corruptor' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => Math.abs(o.r - e.r) < 2 && o.c < e.x && !(o.stun > 0)); if (z.length) { const o = pick(z); e.cd = 7; o.stun = 2.4; word(e.x, e.r, 'Psst, take this', '#b6ff8a'); sfx('warp'); word(o.c + .5, o.r, 'No, thank you!', '#fff') } }
     if (THROW[e.k] && e.x < G.cols - .2 && !(e.aim > 0) && (e.sh = (e.sh ?? 2.5) - dt) <= 0) {
       const [z, wait, far, say] = THROW[e.k], a = G.def.filter(o => o.c < e.x - .6 && o.c > e.x - far && (z === 'nut' ? Math.abs(o.r - e.r) < 2 : o.r === e.r));
-      if (a.length) { e.sh = wait; e.aim = .6; e.fire = 1; if (z === 'nut') { const o = pick(a); G.bombs.push({ f: throwOf(e.k), from: e.x, to: o.c, fr: e.r, r: o.r, lob: 0, pie: 1, nut: 1 }) } else G.mud.push({ f: throwOf(e.k), r: e.r, x: e.x - .5, z }); word(e.x, e.r, say, '#fff') }
+      if (a.length) { e.sh = wait; e.aim = .6; e.fire = 1; if (z === 'nut') { const o = pick(a); G.bombs.push({ f: throwOf(e.k), from: e.x, to: o.c, fr: e.r, r: o.r, lob: 0, pie: 1, nut: 1 }) } else G.mud.push({ f: throwOf(e.k), r: e.r, x: e.x - .5, z }); word(e.x, e.r, say, '#fff'); sfx(z) }
     }
-    if (e.k === 'kompeni' && e.cd <= 0 && e.x < G.cols && G.def.some(o => o.r === e.r && o.c < e.x && o.c > e.x - 3.5)) { e.cd = 5; e.hit = .15; G.mud.push({ f: throwOf(e.k), r: e.r, x: e.x - .5, z: 'cork' }); e.aim = .5; word(e.x, e.r, 'Pop!', '#fff') }
+    if (e.k === 'kompeni' && e.cd <= 0 && e.x < G.cols && G.def.some(o => o.r === e.r && o.c < e.x && o.c > e.x - 3.5)) { e.cd = 5; e.hit = .15; G.mud.push({ f: throwOf(e.k), r: e.r, x: e.x - .5, z: 'cork' }); e.aim = .5; word(e.x, e.r, 'Pop!', '#fff'); sfx('cork') }
     if (e.k === 'baron' && e.cd <= 0 && e.x < G.cols) { e.cd = 6; if (G.en$ >= 2) { G.en$ -= 2; word(e.x, e.r, 'Tax! -2 sparks', '#ffe27a'); puff(e.x, e.r, '#b6ff8a', 5); beep([523, 392], .125, .06, .08) } }
-    if (e.k === 'tank' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => o.c < e.x - .8 && Math.abs(o.r - e.r) < 2); if (z.length) { const o = pick(z); e.cd = 7; e.hit = .15; G.bombs.push({ f: throwOf(e.k), from: e.x - .4, to: o.c, fr: e.r, r: o.r, lob: 0, pie: 1 }); word(e.x, e.r, 'Splat!', '#d9b48a'); crunch(.12, 14, .05) } }
-    if (e.k === 'plane' && e.cd <= 0 && e.x < G.cols) { const z = G.def.find(o => o.r === e.r && o.c <= e.x && o.c > e.x - 1.6); if (z) { e.cd = 3.4; G.bombs.push({ f: throwOf(e.k), from: e.x, to: z.c, fr: e.r - .6, r: z.r, lob: .55, pie: 1 }); word(e.x, e.r, 'Achoo!', '#fff') } }
+    if (e.k === 'tank' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => o.c < e.x - .8 && Math.abs(o.r - e.r) < 2); if (z.length) { const o = pick(z); e.cd = 7; e.hit = .15; G.bombs.push({ f: throwOf(e.k), from: e.x - .4, to: o.c, fr: e.r, r: o.r, lob: 0, pie: 1 }); word(e.x, e.r, 'Splat!', '#d9b48a'); sfx('thump') } }
+    if (e.k === 'plane' && e.cd <= 0 && e.x < G.cols) { const z = G.def.find(o => o.r === e.r && o.c <= e.x && o.c > e.x - 1.6); if (z) { e.cd = 3.4; G.bombs.push({ f: throwOf(e.k), from: e.x, to: z.c, fr: e.r - .6, r: z.r, lob: .55, pie: 1 }); word(e.x, e.r, 'Achoo!', '#fff'); sfx('sneeze') } }
     if (e.k === 'governor' && e.cd <= 0 && e.x < G.cols - .2) { e.cd = 8; G.en.push(foe(P.lv ? pick(['kompeni', 'mudlet', 'cyclist', 'kompeni']) : 'mudlet', R(G.rows), Math.min(G.cols + .3, e.x + .6), .8)); word(e.x, e.r, pick(['That island is mine!', 'More soldiers!', 'Mine! All mine!']), '#ffe27a') }
-    if (e.k === 'hexer' && e.cd <= 0) { const z = G.en.filter(o => o !== e && !o.gone && o.hp < o.max && Math.abs(o.r - e.r) < 2 && Math.abs(o.x - e.x) < 2.6); if (z.length) { e.cd = 4.5; z.forEach(o => { o.hp = Math.min(o.max, o.hp + 3); word(o.x, o.r, 'Healed', '#e06aff') }); G.fx.push({ ring: 2, x: e.x, y: e.r, l: .5, c: '#e06aff' }) } }
-    if (e.k === 'bomber' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => o.c < e.x - .8); if (z.length) { const o = pick(z); e.cd = 5.5; e.hit = .15; G.bombs.push({ f: throwOf(e.k), from: e.x, to: o.c, fr: e.r, r: o.r, lob: 0 }); word(e.x, e.r, 'Catch!', '#ff9a3a') } }
+    if (e.k === 'hexer' && e.cd <= 0) { const z = G.en.filter(o => o !== e && !o.gone && o.hp < o.max && Math.abs(o.r - e.r) < 2 && Math.abs(o.x - e.x) < 2.6); if (z.length) { e.cd = 4.5; z.forEach(o => { o.hp = Math.min(o.max, o.hp + 3); word(o.x, o.r, 'Healed', '#e06aff') }); sfx('revive'); G.fx.push({ ring: 2, x: e.x, y: e.r, l: .5, c: '#e06aff' }) } }
+    if (e.k === 'bomber' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => o.c < e.x - .8); if (z.length) { const o = pick(z); e.cd = 5.5; e.hit = .15; G.bombs.push({ f: throwOf(e.k), from: e.x, to: o.c, fr: e.r, r: o.r, lob: 0 }); word(e.x, e.r, 'Catch!', '#ff9a3a'); sfx('nut') } }
     if (e.k === 'banshee' && e.cd <= 0 && e.x < G.cols) { const z = G.def.filter(o => o.r === e.r && o.c < e.x && o.c > e.x - 4); if (z.length) { e.cd = 7; z.forEach(o => { o.stun = 2 }); G.fx.push({ sonic: -1, x: e.x - .4, y: e.r, l: .7 }); word(e.x, e.r, 'EEEEE!', '#8fe0ff'); eerie('scream') } }
     if (e.k === 'dread' && e.cd <= 0 && e.x < G.cols - .2) { e.cd = 7; puff(e.x, e.r, '#c86aff', 14); let n; do n = R(G.rows); while (n === e.r); e.r = n; puff(e.x, e.r, '#c86aff', 14); G.en.push(foe('ghost', R(G.rows), Math.min(G.cols + .3, e.x + .7), .8)); word(e.x, e.r, 'Behind you', '#c86aff'); eerie('laugh') }
-    if (e.k === 'sneezy' && e.cd <= 0 && e.x < G.cols && G.def.some(o => o.r === e.r && o.c < e.x && o.c > e.x - 4.5)) { e.cd = 3.6; e.hit = .15; G.mud.push({ f: throwOf(e.k), r: e.r, x: e.x - .4, z: 'venom' }); word(e.x, e.r, 'Hsss!', '#b6ff6a') }
+    if (e.k === 'sneezy' && e.cd <= 0 && e.x < G.cols && G.def.some(o => o.r === e.r && o.c < e.x && o.c > e.x - 4.5)) { e.cd = 3.6; e.hit = .15; G.mud.push({ f: throwOf(e.k), r: e.r, x: e.x - .4, z: 'venom' }); word(e.x, e.r, 'Hsss!', '#b6ff6a'); sfx('venom') }
     if (e.k === 'clutter' && e.cd <= 0 && e.x < G.cols - .2) { e.cd = 8; G.en.push(foe('mudlet', R(G.rows), Math.min(G.cols + .3, e.x + .6), .8)); word(e.x, e.r, 'To me, crew!', '#5affc0') }
-    if (d && e.k === 'springy' && !e.sprung) { e.sprung = 1; e.jump = 1; e.x = c - .05; word(e.x + .6, e.r, 'Pounce!', '#8fe0ff') }
-    else if (d) { if (d.k === 'wolf') hurt(e, dt * hitOf('wolf')); if (e.k === 'zippy' || e.k === 'trash') d.web = 2; if (e.k === 'drain') e.hp = Math.min(e.max, e.hp + dt * 1.4); const was = e.bp || 0, now = was + dt / biteEvery(e.k); e.bp = now % 1; if (was < .5 && now >= .5) d.hp -= Math.min(d.max * .6, biteOf(e.k) * (e.rage ? 1.5 : 1) * (1 + Math.max(0, G.t - G.lastIn - 35) / 12) * (d.k !== 'deer' && G.def.some(o => o.k === 'deer' && Math.abs(o.r - d.r) < 2 && Math.abs(o.c - d.c) < 2) ? .5 : 1)), d.shake = 1; if (d.hp <= 0) { G.def.splice(G.def.indexOf(d), 1); puff(d.c + .5, d.r, '#c9c4e0', 12); crunch(.16, 16, .06) } }
+    if (d && e.k === 'springy' && !e.sprung) { e.sprung = 1; e.jump = 1; e.x = c - .05; word(e.x + .6, e.r, 'Pounce!', '#8fe0ff'); sfx('bounce') }
+    else if (d) { if (d.k === 'wolf') hurt(e, dt * hitOf('wolf')); if (e.k === 'zippy' || e.k === 'trash') d.web = 2; if (e.k === 'drain') e.hp = Math.min(e.max, e.hp + dt * 1.4); const was = e.bp || 0, now = was + dt / biteEvery(e.k); e.bp = now % 1; if (was < .5 && now >= .5) d.hp -= Math.min(d.max * .6, biteOf(e.k) * (e.rage ? 1.5 : 1) * (1 + Math.max(0, G.t - G.lastIn - 35) / 12) * (d.k !== 'deer' && G.def.some(o => o.k === 'deer' && Math.abs(o.r - d.r) < 2 && Math.abs(o.c - d.c) < 2) ? .5 : 1)), d.shake = 1, sfx(SHIELD.includes(d.k) ? 'block' : MUD[e.k].who ? 'knock' : 'bite', .12); if (d.hp <= 0) { sfx('fall'); G.def.splice(G.def.indexOf(d), 1); puff(d.c + .5, d.r, '#c9c4e0', 12); crunch(.16, 16, .06) } }
     else if ((e.aim -= dt) > 0) e.bp = 0; // stands still to aim
     else e.bp = 0, e.x -= dt * MUD[e.k].sp * LV[P.lv].sp * G.spx * (e.slow > 0 ? .45 : 1) * (e.rage ? 2.3 : 1) * (e.flat ? .42 : 1) * (e.rush > 0 ? 1.7 : 1);
     if (e.x < .02) { const k = G.carts.find(k => k.r === e.r); if (k && !k.on) { k.on = 1; G.used++; G.shake = .3; SFX.cart() } else if (!k && e.x < -.45) return finish(0) }
@@ -671,10 +691,10 @@ function finish(win) {
   if (m === 'endless') P.run = null; else { G.gain = win ? Math.round((18 + G.st * 4 + s * 5) * HARD[h].pay * (first ? 1 : .5)) + G.right * 2 : G.right * 2; P.coins += G.gain }
   const joins = Object.entries(DEF).filter(([k, d]) => win && m === 'story' && first && d.at > tierOf(st) && d.at <= tierOf(st + 1) && !P.own.includes(k));
   const had = m === 'story' && conquered(worldOf(st));
-  if (win && m === 'tower') P.floor[P.lv] = Math.max(P.floor[P.lv], st); if (win && m === 'story') P.done[P.lv][st] = best3(was, s << 2 * h); save(); if (win) { SFX.win(); for (let i = 0; i < 40; i++) puff(Math.random() * G.cols, Math.random() * G.rows, pick(['#ff7a2f', '#ffd23f', '#ef77a6', '#8fdcf0']), 2) } else SFX.lose(); play('home');
+  if (win && m === 'tower') P.floor[P.lv] = Math.max(P.floor[P.lv], st); if (win && m === 'story') P.done[P.lv][st] = best3(was, s << 2 * h); save(); quiet(); if (win) { sfx('win', 1); for (let i = 0; i < 40; i++) puff(Math.random() * G.cols, Math.random() * G.rows, pick(['#ff7a2f', '#ffd23f', '#ef77a6', '#8fdcf0']), 2) } else sfx('lose', 1); { const mine = G; setTimeout(() => { if (!music.timer && (G === mine && G.over || !G && screen_ !== 'play')) { music.on = null; play('home') } }, win ? 4600 : 2200) }
   const newbg = m === 'story' && !had && conquered(worldOf(st));
   const more = win && (m === 'story' ? st < LAST : st < FLOORS), head = win ? m === 'tower' ? `Floor ${st} cleared!` : m === 'story' && st === SPAN[worldOf(st)][1] ? `${ISLE[worldOf(st)].n} is safe!` : `${PLACE[st - 1][0]} is safe!` : m === 'endless' ? `You reached wave ${G.wave}` : 'The Muddles broke through';
-  setTimeout(() => { if (!G || !G.over) return; panel(`<div class="pz fin ${win ? 'won' : 'lost'}"><div class="endart">${win ? svg(G.team[0], 96) + svg('star', 70) + svg(G.team[1] || 'frog', 96) : svg('boss', 100)}</div><h2 class="sign">${head}</h2>${win ? `<div class="bigstars" aria-label="${s} of 3 stars">${stars(s)}</div>` : ''}<p class="gain">${ic('coin', 34)}<b>+${G.gain}</b></p><p> ${G.asked ? `${G.right} of ${G.asked} questions right the first time.` : ''} ${m === 'endless' ? `Best wave cleared: ${P.best[P.lv]}.` : win ? s < 3 ? 'Keep every lamp cart unused to earn 3 stars.' : 'No lamp cart was needed.' : 'Try a hero in every row, or recruit someone new.'}</p>${joins.map(g => `<p class="new">${svg(g[0], 60)}<span><b>${g[1].n} can be recruited</b><br>${g[1].t}. ${coinPrice(g[0])} coins.</span></p>`).join('')}${newbg ? `<p class="new">${ic('scene', 54)}<span><b>3 new backgrounds!</b><br>${ISLE[worldOf(st)].n} is safe. Tap your name in the main menu to choose one.</span></p>` : ''}<button class="pgo" data-do="${more ? 'nextst' : 'again'}">${ic(more ? 'play' : 'again', 44)}<b>${more ? `Next ${m === 'tower' ? 'floor' : 'level'}` : 'Play again'}</b></button><div class="tls">${more ? tile('again', 'again', 'Again') : ''}${tile('team', 'team', 'Team')}${tile('map', 'house', 'Main menu')}</div></div>`) }, win ? 1900 : 700);
+  if (win) for (let n = 1; n <= s; n++) { const mine = G; setTimeout(() => { if (G === mine) sfx('star' + n, 0) }, 3100 + n * 330) } setTimeout(() => { if (!G || !G.over) return; panel(`<div class="pz fin ${win ? 'won' : 'lost'}"><div class="endart">${win ? svg(G.team[0], 96) + svg('star', 70) + svg(G.team[1] || 'frog', 96) : svg('boss', 100)}</div><h2 class="sign">${head}</h2>${win ? `<div class="bigstars" aria-label="${s} of 3 stars">${stars(s)}</div>` : ''}<p class="gain">${ic('coin', 34)}<b>+${G.gain}</b></p><p> ${G.asked ? `${G.right} of ${G.asked} questions right the first time.` : ''} ${m === 'endless' ? `Best wave cleared: ${P.best[P.lv]}.` : win ? s < 3 ? 'Keep every lamp cart unused to earn 3 stars.' : 'No lamp cart was needed.' : 'Try a hero in every row, or recruit someone new.'}</p>${joins.map(g => `<p class="new">${svg(g[0], 60)}<span><b>${g[1].n} can be recruited</b><br>${g[1].t}. ${coinPrice(g[0])} coins.</span></p>`).join('')}${newbg ? `<p class="new">${ic('scene', 54)}<span><b>3 new backgrounds!</b><br>${ISLE[worldOf(st)].n} is safe. Tap your name in the main menu to choose one.</span></p>` : ''}<button class="pgo" data-do="${more ? 'nextst' : 'again'}">${ic(more ? 'play' : 'again', 44)}<b>${more ? `Next ${m === 'tower' ? 'floor' : 'level'}` : 'Play again'}</b></button><div class="tls">${more ? tile('again', 'again', 'Again') : ''}${tile('team', 'team', 'Team')}${tile('map', 'house', 'Main menu')}</div></div>`) }, win ? 1900 : 700);
 }
 /* items from the bag */
 function bagDraw() { const n = Object.values(P.bag).reduce((a, b) => a + b, 0); $('bag').innerHTML = ic('bag', 28) + `<b>${n}</b>`; $('bag').hidden = !n; }
@@ -849,12 +869,42 @@ function loop(ts) {
   raf = requestAnimationFrame(loop);
 }
 
+/* ---------- save progress as a code or a file, and bring it back on another device ---------- */
+const b64 = t => { let s = ''; for (const c of new TextEncoder().encode(t)) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') }, un64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+function moveCode() { const p = { ...P, miss: [], old: undefined }, t = b64(JSON.stringify({ p, gifts: FAM.gifts })); return `MM1.${t}.${tagOf(t)}` } // the reward code for grown-ups is never inside
+function moveOpen(t) { const m = /MM1\.([\w-]+)\.([a-z0-9]+)/.exec(String(t).replace(/\s+/g, '')); if (!m) throw 'That is not a Muddle Meadow code. It starts with MM1.'; if (tagOf(m[1]) !== m[2]) throw 'Part of the code is missing. Please copy all of it.'; let o; try { o = JSON.parse(un64(m[1])) } catch { throw 'That code cannot be read.' } if (!o || !o.p || typeof o.p !== 'object') throw 'That code cannot be read.'; return o }
+let moving = null;
+const moveSum = p => `${LV[p.lv].n}, ${p.done.reduce((t, d) => t + total(d), 0)} stars, ${p.coins} coins, ${p.own.length} heroes`;
+function moveMenu() {
+  moving = null; if (G && !G.over) return tip('Finish the battle first');
+  panel(`<div class="end left mv"><h2>Save or move progress</h2><p>Take <b>${esc(P.name)}</b> to another phone, tablet or computer.</p>
+  <h3>1. On this device</h3><p>${esc(moveSum(P))}</p><button class="go" data-do="mvcopy">Copy the code</button><button class="alt" data-do="mvfile">Save as a file</button><label for="mvout">Your code</label><textarea id="mvout" readonly rows="2"></textarea>
+  <h3>2. On the other device</h3><p>Open this same page there, paste the code or choose the file.</p><label for="mvin">Paste a code here</label><textarea id="mvin" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="go" data-do="mvread">Bring it in</button><label class="alt mvf">Choose a file<input id="mvpick" type="file" accept=".txt,text/plain"></label><p id="mvmsg" role="alert"></p><button class="alt" data-do="close">Close</button></div>`);
+  $('mvout').value = moveCode(); $('mvpick').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 5e5) { $('mvmsg').textContent = 'That file is too big to be a save file.'; return } $('mvin').value = await f.text(); moveRead() };
+}
+async function moveCopy(b) { const t = $('mvout'); let ok = 0; try { await navigator.clipboard.writeText(t.value); ok = 1 } catch { t.focus(); t.setSelectionRange(0, t.value.length); try { ok = document.execCommand('copy') } catch { } } b.textContent = ok ? 'Copied! Paste it on the other device' : 'Press and hold the code below to copy it' }
+async function moveFile(b) {
+  const n = `muddle-meadow-${P.name.replace(/[^\w-]+/g, '-') || 'player'}.txt`, f = new File([$('mvout').value], n, { type: 'text/plain' });
+  try { if (navigator.maxTouchPoints > 0 && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return } } catch (e) { if (e && e.name === 'AbortError') return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); b.textContent = 'If no file appeared, copy the code instead';
+}
+function moveRead() {
+  let o; try { o = moveOpen($('mvin').value) } catch (e) { $('mvmsg').textContent = String(e); SFX.bad(); return }
+  const p = tidy(o.p), same = ALLP.find(x => x.id === p.id && played(x)); moving = { p, gifts: o.gifts };
+  panel(`<div class="end mv">${svg(p.av, 90)}<h2>${esc(p.name)}</h2><p>${esc(moveSum(p))}</p>${same ? `<p><b>This player is already here:</b> ${esc(moveSum(same))}. Replacing cannot be undone.</p><button class="go" data-do="mvadd">Keep both</button><button class="alt" data-do="mvswap">Replace the one here</button>` : '<button class="go" data-do="mvadd">Add this player</button>'}<p id="mvmsg" role="alert"></p><button class="alt" data-do="move">Go back</button></div>`);
+}
+function moveAdd(swap) {
+  if (!moving) return; const p = moving.p, i = ALLP.findIndex(x => x.id === p.id), blank = ALLP.length === 1 && !played(ALLP[0]);
+  if (swap && i >= 0) ALLP[i] = p; else { if (!blank && ALLP.length >= 6) { $('mvmsg').textContent = 'This device already has 6 players.'; return } if (i >= 0 && !blank) { p.id = fresh().id; p.claims = []; p.name = (p.name.slice(0, 14) + ' 2') } if (blank) ALLP = []; ALLP.push(p) }
+  P = p; if (!FAM.ts && Array.isArray(moving.gifts)) { FAM = tidyFam({ gifts: moving.gifts }); saveFam() } moving = null; save(); applyEasy(); closePanel(); map(); SFX.win();
+}
+
 /* ---------- grown-ups page ---------- */
 function adults() {
   const rows = Object.entries(P.log).map(([k, r]) => ({ lv: +k[0], sub: k[1], k: k.slice(2), r })).filter(x => x.lv === P.lv);
   const sub = Object.keys(SUBJ).map(s => { const z = rows.filter(x => x.sub === s), a = z.reduce((t, x) => t + x.r[1], 0), g = z.reduce((t, x) => t + x.r[0], 0); return `<div class="rep"><b>${SUBJ[s]}</b><span><i style="width:${a ? g / a * 100 : 0}%"></i></span><em>${a ? `${g} of ${a}` : 'none yet'}</em></div>` }).join('');
   const weak = rows.filter(x => x.r[1] >= 2 && x.r[0] / x.r[1] < .7).sort((a, b) => a.r[0] / a.r[1] - b.r[0] / b.r[1]).slice(0, 5);
-  panel(`<div class="end left"><h2>For grown-ups</h2><p>${LV[P.lv].n}: answers right the first time.</p>${sub}<p><b>Practise next:</b> ${weak.length ? weak.map(x => `${esc(x.k)} (${x.r[0]} of ${x.r[1]})`).join(', ') + '.' : 'nothing stands out yet. Play a few levels first.'}</p><p>Placing heroes needs no questions. Questions recruit new heroes, open each battle, and trigger critical hits, storms and boss duels. The battle slows almost to a stop during a question, and pauses fully for pre-school. The pre-school level always plays gentle music without spooky sounds. A missed question comes back a little later. Maths uses number bonds and bar models in the Singapore style. English and Science follow topics common in Cambridge Primary. This is an independent game, not an official product of either. The hero stories are short and simple. Historians still debate some dates and details.</p><button class="go" data-do="close">Done</button><button class="alt" data-do="mus">Music: ${P.mus ? 'on' : 'off'}</button><button class="alt" data-do="spook">Spooky sounds: ${P.spook ? 'on' : 'off'}</button><button class="alt" data-do="snd2">Sounds: ${P.snd ? 'on' : 'off'}</button>${READ.ok ? `<button class="alt" data-do="voice">Read to pre-school automatically: ${P.voice ? 'on' : 'off'}</button>` : ''}<button class="alt" data-do="wipe">Erase this player's progress</button></div>`);
+  panel(`<div class="end left"><h2>For grown-ups</h2><p>${LV[P.lv].n}: answers right the first time.</p>${sub}<p><b>Practise next:</b> ${weak.length ? weak.map(x => `${esc(x.k)} (${x.r[0]} of ${x.r[1]})`).join(', ') + '.' : 'nothing stands out yet. Play a few levels first.'}</p><p><b>Quick guesses:</b> ${(P.guess || [])[P.lv] || 0}. A quick guess is a wrong answer given before there was time to think. ${((P.guess || [])[P.lv] || 0) > 15 ? 'That is quite a few. Sitting beside your child for a level or two, or choosing the age group below, can help.' : 'After two in a row, the game makes the child wait a little longer and reads the question aloud.'}</p><p>Every question must be answered. After a wrong answer the game explains it, then asks the same question again. Only a right answer on the first try earns a bonus. Placing heroes needs no questions. Questions recruit new heroes, open each battle, and trigger critical hits, storms and boss duels. The battle slows almost to a stop during a question, and pauses fully for pre-school. The pre-school level always plays gentle music without spooky sounds. A missed question comes back a little later. Maths uses number bonds and bar models in the Singapore style. English and Science follow topics common in Cambridge Primary. This is an independent game, not an official product of either. The hero stories are short and simple. Historians still debate some dates and details.</p><button class="go" data-do="close">Done</button><button class="alt" data-do="mus">Music: ${P.mus ? 'on' : 'off'}</button><button class="alt" data-do="spook">Spooky sounds: ${P.spook ? 'on' : 'off'}</button><button class="alt" data-do="snd2">Sounds: ${P.snd ? 'on' : 'off'}</button>${READ.ok ? `<button class="alt" data-do="voice">Read to pre-school automatically: ${P.voice ? 'on' : 'off'}</button>` : ''}<button class="alt" data-do="wipe">Erase this player's progress</button><button class="alt" data-do="move">Save or move progress</button></div>`);
 }
 
 /* ---------- input ---------- */
@@ -888,7 +938,7 @@ document.addEventListener('click', e => {
     if (G.over || G.quick) return;
     if (G.hand) { if (G.gift) return tip(`First place your golden ${DEF[G.hand].n}`); const same = G.hand === d.k; G.hand = G.gold = null; hideTip(); tray(); if (same) return }
     if (G.cd[d.k] > 0) tip(`${DEF[d.k].n} is resting`); else if (G.en$ < bill(d.k)) tip(`${DEF[d.k].n} costs ${bill(d.k)} sparks. Tap falling sparks to get more`);
-    else { G.hand = d.k; G.gold = !!G.goldNext; G.cur = [Math.floor(G.rows / 2), 1]; tray(); tip(`Tap a square to place ${DEF[d.k].n}`); cv.focus({ preventScroll: true }) }
+    else { sfx('pick'); G.hand = d.k; G.gold = !!G.goldNext; G.cur = [Math.floor(G.rows / 2), 1]; tray(); tip(`Tap a square to place ${DEF[d.k].n}`); cv.focus({ preventScroll: true }) }
   }
   else if (d.q) quickAnswer(+d.q, b);
   else if (d.o) answer(+d.o, b);
@@ -897,7 +947,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'fast') { G.fast = G.fast > 1 ? 1 : 2; b.setAttribute('aria-pressed', G.fast > 1) }
   else if (b.id === 'gogo') { P.team = S.team.slice(); save(); const go = () => { if (S.mode === 'endless') P.run = null; Q = { kind: 'brief', got: 0, need: 3, n: 0 }; showQ() }; if (S.set) go(); else if (S.mode === 'story') askLevel(S.n, go); else askHard(S.mode === 'tower' ? `Tower floor ${S.n}` : 'Endless night', go) }
   else switch (d.do) {
-    case 'storyx': { const f = after; after = null; closePanel(); if (f) f(); break } case 'voices': voices(); break; case 'combos': comboBook(); break; case 'auto2': P.auto ^= 1; save(); home(); if (P.auto) talk('I will read everything to you.'); break; case 'easy': P.easy ^= 1; save(); applyEasy(); home(); break; case 'next': afterQ(); break; case 'cancel': if (Q && Q.kind === 'brief') leaveBrief(); else { Q = null; closePanel() } break; case 'qx': endQuick(); break; case 'x': closeX(); break; case 'close': { const back = $('box').querySelector('.cbk') && G && !G.over; draft = null; closePanel(); if (back) pause(); break }
+    case 'storyx': { const f = after; after = null; closePanel(); if (f) f(); break } case 'voices': voices(); break; case 'combos': comboBook(); break; case 'auto2': P.auto ^= 1; save(); home(); if (P.auto) talk('I will read everything to you.'); break; case 'easy': P.easy ^= 1; save(); applyEasy(); home(); break; case 'next': afterQ(); break; case 'cancel': if (Q && Q.kind === 'boon') break; if (Q && Q.kind === 'brief') { Q = null; closePanel(); map(); break } Q = null; closePanel(); break; case 'move': moveMenu(); break; case 'mvcopy': moveCopy(b); break; case 'mvfile': moveFile(b); break; case 'mvread': moveRead(); break; case 'mvadd': moveAdd(0); break; case 'mvswap': moveAdd(1); break; case 'qx': if (G && G.quick && G.quick.done) endQuick(); break; case 'x': closeX(); break; case 'close': { const back = $('box').querySelector('.cbk') && G && !G.over; draft = null; closePanel(); if (back) pause(); break }
     case 'newp': newPlayer(); break; case 'about': ABOUT(); break; case 'editp': newPlayer({ id: P.id, name: P.name, av: P.av }); break; case 'music': P.mus ^= 1; if (played(P)) save(); else local(); musBtns(); if (P.mus) play(music.on); else quiet(); break;
     case 'redo': if (!d.sure) { d.sure = 1; b.textContent = `Tap again to clear the ${LV[P.lv].n} stars. Heroes and coins stay` } else { P.done[P.lv] = {}; P.redo[P.lv] = Date.now(); save(); map() } break;
     case 'makep': { if (draft.id) { P.name = draft.name.trim().slice(0, 16) || P.name; P.av = draft.av; draft = null; save(); closePanel(); if (screen_ === 'me') me(); else home(); break } const p = fresh({ name: (draft.name.trim() || 'Player ' + (ALLP.length + 1)).slice(0, 16), av: draft.av, snd: P.snd, mus: P.mus, spook: P.spook, voice: P.voice }); if (ALLP.length === 1 && !played(ALLP[0])) ALLP = []; ALLP.push(P = p); draft = null; local(); closePanel(); home(); $('ages').previousElementSibling.scrollIntoView({ block: 'start' }); break }
@@ -914,7 +964,7 @@ document.addEventListener('click', e => {
     case 'mus': P.mus ^= 1; save(); b.setAttribute('aria-pressed', !!P.mus); if (P.mus) play(music.on); else quiet(); break;
     case 'full': (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { (b.querySelector('b') || b).textContent = 'Not here' }); break;
     case 'snd': P.snd ^= 1; save(); b.setAttribute('aria-pressed', !!P.snd); break; case 'snd2': P.snd ^= 1; save(); adults(); break; case 'voice': P.voice ^= 1; save(); adults(); break;
-    case 'wipe': if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to erase everything' } else { P.done = [{}, {}, {}, {}]; P.log = {}; P.miss = []; P.streak = 0; P.team = []; P.own = STARTERS.slice(); P.floor = [0, 0, 0, 0]; P.best = [0, 0, 0, 0]; P.run = null; P.coins = 0; P.lore = []; P.combo = []; P.has = []; P.wear = {}; P.glow = {}; P.pet = ''; P.bag = {}; P.star = ''; P.bg = ''; P.wiped = Date.now(); save(); closePanel(); home() }
+    case 'wipe': if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to erase everything' } else { P.done = [{}, {}, {}, {}]; P.log = {}; P.miss = []; P.streak = 0; P.team = []; P.own = STARTERS.slice(); P.floor = [0, 0, 0, 0]; P.best = [0, 0, 0, 0]; P.run = null; P.coins = 0; P.lore = []; P.combo = []; P.has = []; P.wear = {}; P.glow = {}; P.pet = ''; P.bag = {}; P.star = ''; P.bg = ''; P.wiped = Date.now(); P.guess = [0, 0, 0, 0]; save(); closePanel(); home() }
   }
 });
 cv.addEventListener('pointerdown', e => {
@@ -928,7 +978,7 @@ cv.addEventListener('pointerdown', e => {
 addEventListener('keydown', e => {
   if (e.target.id === 'gpin' && e.key === 'Enter') return gateIn();
   if (e.key === 'Escape' && !$('ov').hidden) { closeX(); return }
-  if (e.key === 'Escape' && screen_ === 'play') { if (G && G.quick) endQuick(); else if ($('ov').hidden) pause(); return }
+  if (e.key === 'Escape' && screen_ === 'play') { if ($('ov').hidden && !(G && G.quick)) pause(); return }
   if (!$('ov').hidden && Q && /^[1-4]$/.test(e.key)) { const b = $('box').querySelector(`[data-o="${e.key - 1}"]`); if (b) b.click(); return }
   if (G && G.quick && $('ov').hidden && /^[1-4]$/.test(e.key)) { const b = $('quick').querySelector(`[data-q="${e.key - 1}"]`); if (b) b.click(); return }
   if (G && !G.hand && !G.quick && $('ov').hidden && e.key === '?') { const e = G.en.find(e => e.weak > 0 && !e.gone), s = G.stars.find(s => s.storm); if (e) { e.weak = 0; quick('weak', e) } else if (s) { G.stars.splice(G.stars.indexOf(s), 1); quick('storm', s.storm) } return }
