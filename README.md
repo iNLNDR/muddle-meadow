@@ -41,7 +41,7 @@ The game now has its own icon and opens full screen. After it has opened once wi
 - **Progress stays on one device.** Always play from the same place. The Home Screen icon and the Safari page can keep separate progress, so add the icon first and play from there.
 - Deleting the icon or clearing website data can erase the progress.
 - Progress from the version on claude.ai does not move over.
-- Reading aloud uses the voice built into the device.
+- Reading aloud uses the voices built into the device. Pick one under **Choose the reading voice** on the player page. On iPhone and iPad, Safari may offer only simple voices that sound robotic, even if better ones are installed.
 - If there is no sound on an iPhone, turn off silent mode and raise the volume.
 - A grown-up should set the 4-digit reward code before a child plays. It keeps children out of the page, but it is not strong security.
 - The letters come from Google Fonts. Offline, the game may use the device's own letters.
