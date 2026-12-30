@@ -161,7 +161,7 @@ const cloud = {
     try {
       const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]), id = user && await user.id(); if (!db || !id) return this.say('Saved on this device');
       const col = db.collection('data/users/' + id), snap = await col.get(); if (snap.metadata?.fromCache) return this.say('Saved on this device. Offline for now');
-      const fam = snap.docs.find(d => d.id === 'family'); const mine = snap.docs.filter(d => d.id.startsWith('player-')).map(d => tidy(d.data())), was = P.id; this.col = col; if (fam) { const f = tidyFam(fam.data()); if (f.ts > FAM.ts) { FAM = f; try { localStorage.setItem(FKEY, JSON.stringify(FAM)) } catch { } } else if (FAM.ts > f.ts) this.pushAs('family', FAM) } else if (FAM.ts) this.pushAs('family', FAM);
+      const fam = snap.docs.find(d => d.id === 'family'); const all = snap.docs.filter(d => d.id.startsWith('player-')).map(d => d.data()).filter(Boolean), gone = goneList(), was = P.id; this.col = col; for (const d of all) if (d.gone) gone[d.id] = Math.max(gone[d.id] || 0, +d.gone || 0); const mine = all.filter(d => !d.gone && !(gone[d.id] >= (d.ts || 0))).map(tidy); { const left = ALLP.filter(p => !(gone[p.id] >= p.ts && played(p))); if (left.length < ALLP.length) { ALLP = left.length ? left : [fresh()]; if (!ALLP.includes(P)) P = ALLP[0] } } for (const d of all) if (!d.gone && gone[d.id] >= (d.ts || 0)) this.pushAs('player-' + d.id, { id: d.id, gone: gone[d.id] }); if (fam) { const f = tidyFam(fam.data()); if (f.ts > FAM.ts) { FAM = f; try { localStorage.setItem(FKEY, JSON.stringify(FAM)) } catch { } } else if (FAM.ts > f.ts) this.pushAs('family', FAM) } else if (FAM.ts) this.pushAs('family', FAM);
       if (mine.length) ALLP = ALLP.filter(p => played(p) || mine.some(m => m.id === p.id));
       for (const c of mine) { const i = ALLP.findIndex(p => p.id === c.id); if (i < 0) ALLP.push(c); else { const m = blend(ALLP[i], c); if (ALLP[i] === P) { Object.assign(P, m); } else ALLP[i] = m } }
       if (!ALLP.includes(P)) P = ALLP.slice().sort((a, b) => b.ts - a.ts)[0]; local(); this.say('Saved to your Claude account');
@@ -179,9 +179,9 @@ function blend(a, b) { // the same player on two devices: newest wins, but nothi
 let AC; const calm = matchMedia('(prefers-reduced-motion:reduce)');
 function beep(notes, type = .25, vol = .08, step = .07) { // short 8-bit sounds
   if (!P.snd || !audio()) return;
-  try { notes.forEach((f, i) => note(f, AC.currentTime + i * step, step * 1.15, type, vol, AC.destination)) } catch { }
+  try { notes.forEach((f, i) => note(f, AC.currentTime + i * step, step * 1.15, type, vol, outS())) } catch { }
 }
-const crunch = (len = .2, hold = 12, v = .09) => { if (P.snd && audio()) try { tap(AC.currentTime, v, len, hold, AC.destination) } catch { } };
+const crunch = (len = .2, hold = 12, v = .09) => { if (P.snd && audio()) try { tap(AC.currentTime, v, len, hold, outS()) } catch { } };
 const SFX = { gong: () => flourish(G ? G.w : 0), pop: () => { beep([520, 390, 260, 150], .125, .05, .03); crunch(.1, 6, .03) }, good: () => beep([523, 659, 784, 1047], .25, .09), bad: () => beep([196, 185, 147], .5, .06, .12), star: () => beep([988, 1319], .5, .05, .06), place: () => drumTap(), cart: () => { beep([110, 165, 220, 330, 440, 660], .25, .07, .05); crunch(.35, 8, .05) }, rain: () => beep([392, 494, 587, 784, 988, 1175, 1568], .125, .08, .06), win: () => flourish(G ? G.w : 0), lose: () => beep([330, 311, 294, 277, 220, 208, 110], .25, .08, .16) };
 const chirp = k => { const v = DEF[k].v; beep([v, v * 1.5, v * 1.19], v < 250 ? .5 : .25, .06, .05) };
 const canTalk = 'speechSynthesis' in window;
@@ -246,14 +246,23 @@ function home() {
   $('players').innerHTML = ALLP.map(p => `<button data-pl="${p.id}" aria-pressed="${p === P}">${svg(p.av, 56)}<b>${esc(p.name)}</b></button>`).join('') + (ALLP.length < 6 ? '<button data-do="newp" class="add"><i>+</i><b>New player</b></button>' : '');
   $('ages').innerHTML = LV.map((l, i) => { const s = total(P.done[i]); return `<button data-lv="${i}" class="${played(P) && P.lv === i ? 'on' : ''}">${svg(['firefly', 'fox', 'deer', 'octopus'][i], 62)}<span><b>${l.n}</b>${l.a}</span><em>${s} of ${ALL} stars</em></button>` }).join('');
   $('subs').innerHTML = Object.entries(SUBJ).map(([k, n]) => `<button data-sub="${k}" aria-pressed="${!!P.subs[k]}">${n}</button>`).join('');
-  $('auto2').setAttribute('aria-pressed', !!P.auto); $('easy').setAttribute('aria-pressed', !!P.easy); applyEasy();
-  $('cloud').textContent = cloud.state; $('redo').textContent = `Start ${LV[P.lv].n} again from level 1`; $('redo').hidden = !total(P.done[P.lv]); delete $('redo').dataset.sure; $('editp').textContent = `Change ${P.name}'s name or picture`; musBtns();
+  $('volbox').innerHTML = vols(); $('auto2').setAttribute('aria-pressed', !!P.auto); $('easy').setAttribute('aria-pressed', !!P.easy); applyEasy();
+  $('cloud').textContent = cloud.state; $('editp').textContent = `Change ${P.name}'s name or picture`; musBtns();
 }
 const musBtns = () => document.querySelectorAll('[data-do=music]').forEach(b => { b.setAttribute('aria-pressed', !!P.mus); b.setAttribute('aria-label', `Music: ${P.mus ? 'on' : 'off'}`); const t = b.querySelector('b'); if (t) t.textContent = `Music: ${P.mus ? 'on' : 'off'}` });
 let draft = null; // a player being made
 function newPlayer(d = { name: '', av: 'firefly' }) {
   draft = d; panel(`<div class="end"><h2>${d.id ? 'Change player' : 'New player'}</h2><label for="pname">Name or nickname</label><input id="pname" maxlength="16" autocomplete="off"><div class="avs">${[...new Set(['firefly', 'fox', 'lion', 'bat', 'raven', 'parrot', 'wolf', 'cat', d.av])].map(k => `<button data-av="${k}" aria-pressed="${k === d.av}" aria-label="${DEF[k].n}">${svg(k, 56)}</button>`).join('')}</div><button class="go" data-do="makep">${d.id ? 'Save' : 'Create player'}</button><button class="alt" data-do="close">Cancel</button></div>`);
   $('pname').value = d.name; $('pname').oninput = e => { draft.name = e.target.value };
+}
+function askDelete() { // two steps and a short wait, so a child does not do this by accident
+  draft = null; panel(`<div class="end adm">${svg(P.av, 90)}<h2>Delete ${esc(P.name)}?</h2><p>${esc(moveSum(P))}</p><p>Stars, coins, heroes and waiting rewards of ${esc(P.name)} will be gone from this device${cloud.col ? ' and from your account save' : ''}. This cannot be undone. The other players stay.</p><button class="go" data-do="adults">Keep ${esc(P.name)}</button><button class="alt" data-do="move">Save a code first</button><button class="alt danger" data-do="delyes" id="delyes" disabled>Delete for ever</button></div>`);
+  const b = $('delyes'); b.classList.add('fill'); b.style.setProperty('--w', '3000ms'); setTimeout(() => { b.disabled = false; b.classList.remove('fill') }, 3000);
+}
+const GKEY = 'muddle-meadow-gone', goneList = () => { try { const o = JSON.parse(localStorage.getItem(GKEY)); return o && typeof o === 'object' ? o : {} } catch { return {} } }; // deleted players, so another device does not bring them back
+function deletePlayer() {
+  const id = P.id, o = goneList(); o[id] = Date.now(); try { localStorage.setItem(GKEY, JSON.stringify(o)); localStorage.removeItem('mm-asked-' + id) } catch { } delete memo['mm-asked-' + id];
+  ALLP = ALLP.filter(p => p.id !== id); if (!ALLP.length) ALLP = [fresh()]; P = ALLP.slice().sort((a, b) => b.ts - a.ts)[0]; local(); cloud.wait.delete('player-' + id); cloud.pushAs('player-' + id, { id, gone: o[id] }); applyEasy(); closePanel(); home(); sfx('back');
 }
 const reach = () => { let n = 1; while (P.done[P.lv][n] && n < LAST) n++; return n };
 const xp = () => P.done.reduce((t, d) => t + total(d), 0) * 10 + P.floor.reduce((a, b) => a + b, 0) * 8 + P.lore.length * 6, starsNow = () => total(P.done[P.lv]);
@@ -382,7 +391,9 @@ function closeX() { // the X does the gentle thing for each pop-up
   if (Q) { if (Q.kind === 'boon') return; Q = null; closePanel(); return } if (g('[data-boon]')) return g('[data-boon]').click(); // a boon is never lost: the first one is taken
   const c = g('[data-do=storyx]') || g('[data-do=gdone]') || g('[data-do=close]'); if (c) return c.click(); if (G && G.over) { closePanel(); map(); return } draft = null; closePanel()
 }
-function closePanel() { $('ov').hidden = true; duck(0); hush() }
+function closePanel() {
+  const a = $('box').querySelector('.adm'); if (a) { a.classList.remove('adm'); gateOpen = 0; if (!G && (screen_ === 'home' || screen_ === 'map')) setTimeout(() => { if (!G && $('ov').hidden) screen_ === 'home' ? home() : screen_ === 'map' && map() }) } // leaving the grown-ups page locks it
+  $('ov').hidden = true; duck(0); hush() }
 
 /* ---------- questions ---------- */
 let Q = null, order = [];
@@ -705,11 +716,15 @@ function useItem(k) {
   bagDraw(); cool(); hud();
 }
 const tile = (act, icon, n, c = '') => `<button class="tl ${c}" data-do="${act}">${ic(icon, 40)}<b>${n}</b></button>`, swtch = (act, icon, n, on) => `<button class="sw" data-do="${act}" aria-pressed="${!!on}">${ic(icon, 34)}<b>${n}</b><i></i></button>`;
+const volRow = (k, icon, n) => `<label class="vol">${ic(icon, 30)}<b>${n}</b><input type="range" min="0" max="100" step="5" value="${LOUD[k]}" data-vol="${k}" aria-label="${n} volume"><output>${LOUD[k]}</output></label>`, vols = () => `<div class="vols">${volRow('m', 'note', 'Music')}${volRow('s', 'sound', 'Effects')}</div>`;
+document.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.vol; if (!k) return; const v = +e.target.value; setLoud(k, v); document.querySelectorAll(`[data-vol="${k}"]`).forEach(x => { x.value = v; x.nextElementSibling.textContent = v }); // moving a slider up also switches that sound on
+  const f = k === 'm' ? 'mus' : 'snd'; if (v && !P[f]) { P[f] = 1; played(P) ? save() : local(); document.querySelectorAll(`[data-do=${f}].sw`).forEach(b => b.setAttribute('aria-pressed', true)); if (k === 'm') { play(music.on || 'home'); musBtns() } } if (k === 's') sfx('frog', .16) });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.vol === 'm') setLoud('m', e.target.value) });
 function pause() {
   if (!G || G.over || !$('ov').hidden) return; const name = G.mode === 'story' ? `Level ${G.n}: ${PLACE[G.n - 1][0]}` : label(G.mode, G.mode === 'endless' ? G.wave : G.n);
   panel(`<div class="pz"><h2 class="sign">Paused</h2><p class="pl2">${name}<span>${HARD[P.hard].n}</span></p><button class="pgo" data-do="close">${ic('play', 44)}<b>Keep playing</b></button>
   <div class="tls">${tile('again', 'again', 'Restart')}${tile('combos', 'combo', 'Combos')}${tile('map', 'house', G.mode === 'endless' ? 'Save, leave' : 'Main menu')}${document.fullscreenEnabled ? tile('full', 'full', 'Full screen') : ''}</div>
-  <div class="sws">${swtch('mus', 'note', 'Music', P.mus)}${swtch('snd', 'sound', 'Sounds', P.snd)}${swtch('spook', 'ghost', 'Spooky', P.spook)}${swtch('anim', 'team', 'Movement', moves())}</div></div>`)
+  <div class="sws">${swtch('mus', 'note', 'Music', P.mus)}${swtch('snd', 'sound', 'Sounds', P.snd)}${swtch('spook', 'ghost', 'Spooky', P.spook)}${swtch('anim', 'team', 'Movement', moves())}</div>${vols()}</div>`)
 }
 
 /* ---------- drawing ---------- */
@@ -877,10 +892,10 @@ let moving = null;
 const moveSum = p => `${LV[p.lv].n}, ${p.done.reduce((t, d) => t + total(d), 0)} stars, ${p.coins} coins, ${p.own.length} heroes`;
 function moveMenu() {
   moving = null; if (G && !G.over) return tip('Finish the battle first');
-  panel(`<div class="end left mv"><h2>Save or move progress</h2><p>Take <b>${esc(P.name)}</b> to another phone, tablet or computer.</p>
+  panel(`<div class="end left mv adm"><h2>Save or move progress</h2><p>Take <b>${esc(P.name)}</b> to another phone, tablet or computer.</p>
   <h3>1. On this device</h3><p>${esc(moveSum(P))}</p><button class="go" data-do="mvcopy">Copy the code</button><button class="alt" data-do="mvfile">Save as a file</button><label for="mvout">Your code</label><textarea id="mvout" readonly rows="2"></textarea>
-  <h3>2. On the other device</h3><p>Open this same page there, paste the code or choose the file.</p><label for="mvin">Paste a code here</label><textarea id="mvin" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="go" data-do="mvread">Bring it in</button><label class="alt mvf">Choose a file<input id="mvpick" type="file" accept=".txt,text/plain"></label><p id="mvmsg" role="alert"></p><button class="alt" data-do="close">Close</button></div>`);
-  $('mvout').value = moveCode(); $('mvpick').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 5e5) { $('mvmsg').textContent = 'That file is too big to be a save file.'; return } $('mvin').value = await f.text(); moveRead() };
+  <h3>2. On the other device</h3><p>Open this same page there, paste the code or choose the file.</p><label for="mvin">Paste a code here</label><textarea id="mvin" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><button class="go" data-do="mvread">Bring it in</button><label class="alt mvf">Choose a file<input id="mvpick" type="file" accept=".txt,text/plain"></label><p id="mvmsg" role="alert"></p><button class="alt" data-do="adults">Back</button></div>`);
+  $('mvout').value = moveCode(); $('mvpick').onchange = async e => { const f = e.target.files[0]; if (!f) return; if (f.size > 5e5) { $('mvmsg').textContent = 'That file is too big to be a save file.'; return } $('mvin').value = await f.text(); if (grown()) moveRead(); else gate('', 'adults') };
 }
 async function moveCopy(b) { const t = $('mvout'); let ok = 0; try { await navigator.clipboard.writeText(t.value); ok = 1 } catch { t.focus(); t.setSelectionRange(0, t.value.length); try { ok = document.execCommand('copy') } catch { } } b.textContent = ok ? 'Copied! Paste it on the other device' : 'Press and hold the code below to copy it' }
 async function moveFile(b) {
@@ -891,10 +906,10 @@ async function moveFile(b) {
 function moveRead() {
   let o; try { o = moveOpen($('mvin').value) } catch (e) { $('mvmsg').textContent = String(e); SFX.bad(); return }
   const p = tidy(o.p), same = ALLP.find(x => x.id === p.id && played(x)); moving = { p, gifts: o.gifts };
-  panel(`<div class="end mv">${svg(p.av, 90)}<h2>${esc(p.name)}</h2><p>${esc(moveSum(p))}</p>${same ? `<p><b>This player is already here:</b> ${esc(moveSum(same))}. Replacing cannot be undone.</p><button class="go" data-do="mvadd">Keep both</button><button class="alt" data-do="mvswap">Replace the one here</button>` : '<button class="go" data-do="mvadd">Add this player</button>'}<p id="mvmsg" role="alert"></p><button class="alt" data-do="move">Go back</button></div>`);
+  panel(`<div class="end mv adm">${svg(p.av, 90)}<h2>${esc(p.name)}</h2><p>${esc(moveSum(p))}</p>${same ? `<p><b>This player is already here:</b> ${esc(moveSum(same))}. Replacing cannot be undone.</p><button class="go" data-do="mvadd">Keep both</button><button class="alt" data-do="mvswap">Replace the one here</button>` : '<button class="go" data-do="mvadd">Add this player</button>'}<p id="mvmsg" role="alert"></p><button class="alt" data-do="move">Go back</button></div>`);
 }
 function moveAdd(swap) {
-  if (!moving) return; const p = moving.p, i = ALLP.findIndex(x => x.id === p.id), blank = ALLP.length === 1 && !played(ALLP[0]);
+  if (!moving) return; const p = moving.p; { const o = goneList(); if (o[p.id]) { delete o[p.id]; try { localStorage.setItem(GKEY, JSON.stringify(o)) } catch { } } } const i = ALLP.findIndex(x => x.id === p.id), blank = ALLP.length === 1 && !played(ALLP[0]);
   if (swap && i >= 0) ALLP[i] = p; else { if (!blank && ALLP.length >= 6) { $('mvmsg').textContent = 'This device already has 6 players.'; return } if (i >= 0 && !blank) { p.id = fresh().id; p.claims = []; p.name = (p.name.slice(0, 14) + ' 2') } if (blank) ALLP = []; ALLP.push(p) }
   P = p; if (!FAM.ts && Array.isArray(moving.gifts)) { FAM = tidyFam({ gifts: moving.gifts }); saveFam() } moving = null; save(); applyEasy(); closePanel(); map(); SFX.win();
 }
@@ -904,9 +919,16 @@ function adults() {
   const rows = Object.entries(P.log).map(([k, r]) => ({ lv: +k[0], sub: k[1], k: k.slice(2), r })).filter(x => x.lv === P.lv);
   const sub = Object.keys(SUBJ).map(s => { const z = rows.filter(x => x.sub === s), a = z.reduce((t, x) => t + x.r[1], 0), g = z.reduce((t, x) => t + x.r[0], 0); return `<div class="rep"><b>${SUBJ[s]}</b><span><i style="width:${a ? g / a * 100 : 0}%"></i></span><em>${a ? `${g} of ${a}` : 'none yet'}</em></div>` }).join('');
   const weak = rows.filter(x => x.r[1] >= 2 && x.r[0] / x.r[1] < .7).sort((a, b) => a.r[0] / a.r[1] - b.r[0] / b.r[1]).slice(0, 5);
-  panel(`<div class="end left"><h2>For grown-ups</h2><p>${LV[P.lv].n}: answers right the first time.</p>${sub}<p><b>Practise next:</b> ${weak.length ? weak.map(x => `${esc(x.k)} (${x.r[0]} of ${x.r[1]})`).join(', ') + '.' : 'nothing stands out yet. Play a few levels first.'}</p><p><b>Quick guesses:</b> ${(P.guess || [])[P.lv] || 0}. A quick guess is a wrong answer given before there was time to think. ${((P.guess || [])[P.lv] || 0) > 15 ? 'That is quite a few. Sitting beside your child for a level or two, or choosing the age group below, can help.' : 'After two in a row, the game makes the child wait a little longer and reads the question aloud.'}</p><p>Every question must be answered. After a wrong answer the game explains it, then asks the same question again. Only a right answer on the first try earns a bonus. Placing heroes needs no questions. Questions recruit new heroes, open each battle, and trigger critical hits, storms and boss duels. The battle slows almost to a stop during a question, and pauses fully for pre-school. The pre-school level always plays gentle music without spooky sounds. A missed question comes back a little later. Maths uses number bonds and bar models in the Singapore style. English and Science follow topics common in Cambridge Primary. This is an independent game, not an official product of either. The hero stories are short and simple. Historians still debate some dates and details.</p><button class="go" data-do="close">Done</button><button class="alt" data-do="mus">Music: ${P.mus ? 'on' : 'off'}</button><button class="alt" data-do="spook">Spooky sounds: ${P.spook ? 'on' : 'off'}</button><button class="alt" data-do="snd2">Sounds: ${P.snd ? 'on' : 'off'}</button>${READ.ok ? `<button class="alt" data-do="voice">Read to pre-school automatically: ${P.voice ? 'on' : 'off'}</button>` : ''}<button class="alt" data-do="wipe">Erase this player's progress</button><button class="alt" data-do="move">Save or move progress</button></div>`);
+const stars1 = total(P.done[P.lv]);
+  panel(`<div class="end left adm"><h2>For grown-ups</h2>${ALLP.length > 1 ? `<div class="avs adp">${ALLP.map(p => `<button data-adp="${p.id}" aria-pressed="${p === P}">${svg(p.av, 48)}<b>${esc(p.name)}</b></button>`).join('')}</div>` : ''}
+  <h3>${esc(P.name)}'s progress</h3><p>${LV[P.lv].n}: answers right the first time.</p>${sub}<p><b>Practise next:</b> ${weak.length ? weak.map(x => `${esc(x.k)} (${x.r[0]} of ${x.r[1]})`).join(', ') + '.' : 'nothing stands out yet. Play a few levels first.'}</p><p><b>Quick guesses:</b> ${(P.guess || [])[P.lv] || 0}. A quick guess is a wrong answer given before there was time to think. ${((P.guess || [])[P.lv] || 0) > 15 ? 'That is quite a few. Sitting beside your child for a level or two, or choosing the age group below, can help.' : 'After two in a row, the game makes the child wait a little longer and reads the question aloud.'}</p><details><summary>How the questions work</summary><p>Every question must be answered. After a wrong answer the game explains it, then asks the same question again. Only a right answer on the first try earns a bonus. Placing heroes needs no questions. Questions recruit new heroes, open each battle, and trigger critical hits, storms and boss duels. The battle slows almost to a stop during a question, and pauses fully for pre-school. The pre-school level always plays gentle music without spooky sounds. A missed question comes back a little later. Maths uses number bonds and bar models in the Singapore style. English and Science follow topics common in Cambridge Primary. This is an independent game, not an official product of either. The hero stories are short and simple. Historians still debate some dates and details.</p></details>
+  <h3>Sound and reading</h3>${vols()}<button class="alt" data-do="mus">Music: ${P.mus ? 'on' : 'off'}</button><button class="alt" data-do="spook">Spooky sounds: ${P.spook ? 'on' : 'off'}</button><button class="alt" data-do="snd2">Sounds: ${P.snd ? 'on' : 'off'}</button>${READ.ok ? `<button class="alt" data-do="voice">Read to pre-school automatically: ${P.voice ? 'on' : 'off'}</button>` : ''}
+  <h3>Save or move</h3><p>Keep a copy, or take ${esc(P.name)} to another device.</p><button class="alt" data-do="move">Save or move progress</button>
+  <h3>Reset or delete ${esc(P.name)}</h3>${stars1 ? `<button class="alt danger" data-do="redo">Start ${LV[P.lv].n} again from level 1</button>` : ''}<button class="alt danger" data-do="wipe">Erase all progress, keep the player</button><button class="alt danger" data-do="delp">Delete this player</button>
+  <button class="go" data-do="close">Done</button></div>`);
 }
 
+const ADULT = ['move', 'mvread', 'mvadd', 'mvswap', 'mvfile', 'mvcopy', 'delp', 'delyes', 'redo', 'wipe']; // only behind the grown-up code
 /* ---------- input ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('button,[data-read],[data-isle]'); if (!b || b.disabled) return; const d = b.dataset; if (d.help) return helpAdd(d.help);
@@ -914,6 +936,7 @@ document.addEventListener('click', e => {
   if (d.lore !== undefined) return loreAnswer(b);
   if (d.story) return story(d.story, d.from === 'book' ? book : null);
   if (d.lv) { P.lv = +d.lv; save(); map() }
+  else if (d.adp) { if (!grown()) return gate('', 'adults'); P = ALLP.find(p => p.id === d.adp) || P; local(); adults() }
   else if (d.pl) { P = ALLP.find(p => p.id === d.pl) || P; local(); if (played(P)) map(); else home() }
   else if (d.av) { draft.av = d.av; document.querySelectorAll('[data-av]').forEach(x => x.setAttribute('aria-pressed', x === b)) }
   else if (d.tab) { P.tab = d.tab; save(); modes() }
@@ -946,22 +969,23 @@ document.addEventListener('click', e => {
   else if (b.id === 'bag') bag();
   else if (b.id === 'fast') { G.fast = G.fast > 1 ? 1 : 2; b.setAttribute('aria-pressed', G.fast > 1) }
   else if (b.id === 'gogo') { P.team = S.team.slice(); save(); const go = () => { if (S.mode === 'endless') P.run = null; Q = { kind: 'brief', got: 0, need: 3, n: 0 }; showQ() }; if (S.set) go(); else if (S.mode === 'story') askLevel(S.n, go); else askHard(S.mode === 'tower' ? `Tower floor ${S.n}` : 'Endless night', go) }
+  else if (ADULT.includes(d.do) && !grown()) gate('', 'adults');
   else switch (d.do) {
-    case 'storyx': { const f = after; after = null; closePanel(); if (f) f(); break } case 'voices': voices(); break; case 'combos': comboBook(); break; case 'auto2': P.auto ^= 1; save(); home(); if (P.auto) talk('I will read everything to you.'); break; case 'easy': P.easy ^= 1; save(); applyEasy(); home(); break; case 'next': afterQ(); break; case 'cancel': if (Q && Q.kind === 'boon') break; if (Q && Q.kind === 'brief') { Q = null; closePanel(); map(); break } Q = null; closePanel(); break; case 'move': moveMenu(); break; case 'mvcopy': moveCopy(b); break; case 'mvfile': moveFile(b); break; case 'mvread': moveRead(); break; case 'mvadd': moveAdd(0); break; case 'mvswap': moveAdd(1); break; case 'qx': if (G && G.quick && G.quick.done) endQuick(); break; case 'x': closeX(); break; case 'close': { const back = $('box').querySelector('.cbk') && G && !G.over; draft = null; closePanel(); if (back) pause(); break }
+    case 'storyx': { const f = after; after = null; closePanel(); if (f) f(); break } case 'voices': voices(); break; case 'combos': comboBook(); break; case 'auto2': P.auto ^= 1; save(); home(); if (P.auto) talk('I will read everything to you.'); break; case 'easy': P.easy ^= 1; save(); applyEasy(); home(); break; case 'next': afterQ(); break; case 'cancel': if (Q && Q.kind === 'boon') break; if (Q && Q.kind === 'brief') { Q = null; closePanel(); map(); break } Q = null; closePanel(); break; case 'move': moveMenu(); break; case 'delp': askDelete(); break; case 'delyes': deletePlayer(); break; case 'mvcopy': moveCopy(b); break; case 'mvfile': moveFile(b); break; case 'mvread': moveRead(); break; case 'mvadd': moveAdd(0); break; case 'mvswap': moveAdd(1); break; case 'qx': if (G && G.quick && G.quick.done) endQuick(); break; case 'x': closeX(); break; case 'close': { const back = $('box').querySelector('.cbk') && G && !G.over; draft = null; closePanel(); if (back) pause(); break }
     case 'newp': newPlayer(); break; case 'about': ABOUT(); break; case 'editp': newPlayer({ id: P.id, name: P.name, av: P.av }); break; case 'music': P.mus ^= 1; if (played(P)) save(); else local(); musBtns(); if (P.mus) play(music.on); else quiet(); break;
-    case 'redo': if (!d.sure) { d.sure = 1; b.textContent = `Tap again to clear the ${LV[P.lv].n} stars. Heroes and coins stay` } else { P.done[P.lv] = {}; P.redo[P.lv] = Date.now(); save(); map() } break;
+    case 'redo': if (!d.sure) { d.sure = 1; b.textContent = `Tap again to clear the ${LV[P.lv].n} stars. Heroes and coins stay` } else { P.done[P.lv] = {}; P.redo[P.lv] = Date.now(); save(); closePanel(); map() } break;
     case 'makep': { if (draft.id) { P.name = draft.name.trim().slice(0, 16) || P.name; P.av = draft.av; draft = null; save(); closePanel(); if (screen_ === 'me') me(); else home(); break } const p = fresh({ name: (draft.name.trim() || 'Player ' + (ALLP.length + 1)).slice(0, 16), av: draft.av, snd: P.snd, mus: P.mus, spook: P.spook, voice: P.voice }); if (ALLP.length === 1 && !played(ALLP[0])) ALLP = []; ALLP.push(P = p); draft = null; local(); closePanel(); home(); $('ages').previousElementSibling.scrollIntoView({ block: 'start' }); break }
-    case 'next1': { const n = reach(); askLevel(n, () => quickStart('story', n)); break } case 'isles': isles(); break; case 'back1': if (S && S.mode === 'story') isle(worldOf(S.n)); else modes(); break; case 'shop': shop(); break; case 'gifts': gifts(); break; case 'gate': gate(); break; case 'gatein': gateIn(); break; case 'leader': me('lead'); break; case 'me': me(); break; case 'topets': shop('pets'); break; case 'tocloth': model = leader(); shop('cloth'); break;
-    case 'gatelost': if (!d.sure) { d.sure = 1; b.textContent = 'Tap again: waiting requests are cancelled and coins go back' } else { FAM.pin = ''; saveFam(); ALLP.forEach(p => { let n = 0; p.claims.forEach(c => { if (c.st === 'asked') { c.st = 'no'; n++ } }); if (n) { p.ts = Date.now(); cloud.push(p) } }); local(); gate('The old code is gone. Choose a new one.') } break;
+    case 'next1': { const n = reach(); askLevel(n, () => quickStart('story', n)); break } case 'isles': isles(); break; case 'back1': if (S && S.mode === 'story') isle(worldOf(S.n)); else modes(); break; case 'shop': shop(); break; case 'gifts': gifts(); break; case 'gate': gate('', 'gifts'); break; case 'gatein': gateIn(); break; case 'leader': me('lead'); break; case 'me': me(); break; case 'topets': shop('pets'); break; case 'tocloth': model = leader(); shop('cloth'); break;
+    case 'gatelost': gateLost(); break;
     case 'gadd': FAM.gifts.push({ id: 'n' + Date.now().toString(36), n: 'New reward', c: 300, w: 1, i: 'gift', on: 1 }); saveFam(); parents(); $('box').scrollTop = $('box').scrollHeight; break; case 'gnew': FAM.pin = ''; saveFam(); gateOpen = 0; gate(); break; case 'gdone': gateOpen = 0; closePanel(); gifts(); break;
     case 'cont': if (P.tab === 'tower') { const n = Math.min(FLOORS, P.floor[P.lv] + 1); askHard(`Tower floor ${n}`, () => quickStart('tower', n)) } else if (P.run && P.run.lv === P.lv) quickStart('endless', 1); else askHard('Endless night', () => quickStart('endless', 1)); break;
     case 'crew': { const n = P.tab === 'story' ? reach() : P.tab === 'tower' ? Math.min(FLOORS, P.floor[P.lv] + 1) : 1; choose(P.tab === 'tower' ? floorTier(n) : P.tab === 'story' ? tierOf(n) : 1, P.tab, n); break } case 'team1': choose(tierOf(reach()), 'story', reach()); break;
     case 'newrun': P.run = null; save(); modes(); break;
-    case 'home': home(); break; case 'map': closePanel(); map(); break; case 'pause': pause(); break; case 'adults': adults(); break;
+    case 'home': home(); break; case 'map': closePanel(); map(); break; case 'pause': pause(); break; case 'adults': gate('', 'adults'); break; case 'gatesum': gateSum(); break;
     case 'again': { const g = G; if (g.mode === 'endless') P.run = null; S = { st: g.mode === 'endless' ? 1 : g.st, mode: g.mode, n: g.mode === 'endless' ? 1 : g.n, team: g.team }; closePanel(); begin(S.st, S.mode, S.n); break } case 'nextst': { const g = G; closePanel(); map(); quickStart(g.mode, g.n + 1); break } case 'team': { const g = G, up = g.over && g.mode !== 'endless' && (g.mode === 'tower' ? P.floor[P.lv] >= g.n && g.n < FLOORS : P.done[P.lv][g.n] && g.n < LAST) ? 1 : 0, n = g.mode === 'endless' ? 1 : g.n + up; closePanel(); choose(g.mode === 'tower' ? floorTier(n) : g.mode === 'story' ? tierOf(n) : 1, g.mode, n); break } case 'book': book(); break; case 'auto': S.team = []; { const a = shuf(mine()), sh = a.filter(k => ['Shooter', 'Lobber', 'Three rows', 'Chaser', 'Slower', 'Fire line', 'Piercer'].includes(DEF[k].job)); S.team = [...new Set([...sh.slice(0, 2), 'tortoise', ...a])].slice(0, TEAM) } say(); pickDraw(); SFX.good(); break;
     case 'anim': P.anim = moves() ? 0 : 1; save(); b.setAttribute('aria-pressed', moves()); live(); break;
-    case 'spook': P.spook ^= 1; save(); b.setAttribute('aria-pressed', !!P.spook); eerie('howl'); break;
-    case 'mus': P.mus ^= 1; save(); b.setAttribute('aria-pressed', !!P.mus); if (P.mus) play(music.on); else quiet(); break;
+    case 'spook': P.spook ^= 1; save(); b.setAttribute('aria-pressed', !!P.spook); if (!b.classList.contains('sw')) b.textContent = `Spooky sounds: ${P.spook ? 'on' : 'off'}`; eerie('howl'); break;
+    case 'mus': P.mus ^= 1; save(); b.setAttribute('aria-pressed', !!P.mus); if (!b.classList.contains('sw')) b.textContent = `Music: ${P.mus ? 'on' : 'off'}`; if (P.mus) play(music.on); else quiet(); break;
     case 'full': (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { (b.querySelector('b') || b).textContent = 'Not here' }); break;
     case 'snd': P.snd ^= 1; save(); b.setAttribute('aria-pressed', !!P.snd); break; case 'snd2': P.snd ^= 1; save(); adults(); break; case 'voice': P.voice ^= 1; save(); adults(); break;
     case 'wipe': if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to erase everything' } else { P.done = [{}, {}, {}, {}]; P.log = {}; P.miss = []; P.streak = 0; P.team = []; P.own = STARTERS.slice(); P.floor = [0, 0, 0, 0]; P.best = [0, 0, 0, 0]; P.run = null; P.coins = 0; P.lore = []; P.combo = []; P.has = []; P.wear = {}; P.glow = {}; P.pet = ''; P.bag = {}; P.star = ''; P.bg = ''; P.wiped = Date.now(); P.guess = [0, 0, 0, 0]; save(); closePanel(); home() }
@@ -976,7 +1000,7 @@ cv.addEventListener('pointerdown', e => {
   if (s && s.gift) { G.stars.splice(G.stars.indexOf(s), 1); quick('gift') } else if (s) take(s);
 });
 addEventListener('keydown', e => {
-  if (e.target.id === 'gpin' && e.key === 'Enter') return gateIn();
+  if (e.target.id === 'gpin' && e.key === 'Enter') return gateIn(); if (e.target.id === 'gsum' && e.key === 'Enter') return gateSum();
   if (e.key === 'Escape' && !$('ov').hidden) { closeX(); return }
   if (e.key === 'Escape' && screen_ === 'play') { if ($('ov').hidden && !(G && G.quick)) pause(); return }
   if (!$('ov').hidden && Q && /^[1-4]$/.test(e.key)) { const b = $('box').querySelector(`[data-o="${e.key - 1}"]`); if (b) b.click(); return }

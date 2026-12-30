@@ -2,7 +2,7 @@
    They are soft on purpose: pops, whooshes and bonks for children, nothing harsh. Change the numbers to change a sound. */
 let sfxOut = null, sfxAC = null; const sfxLast = {}; let sfxBusy = [];
 function sfxBus() { // all effects share one volume and a limiter, so twenty shots at once are not louder than a few
-  if (sfxAC !== AC) { sfxAC = AC; sfxOut = AC.createGain(); sfxOut.gain.value = 2.6; const c = AC.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 8; c.attack.value = .002; c.release.value = .12; sfxOut.connect(c).connect(AC.destination) } return sfxOut;
+  if (sfxAC !== AC) { sfxAC = AC; sfxOut = AC.createGain(); sfxOut.gain.value = 2.6; const c = AC.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 8; c.attack.value = .002; c.release.value = .12; sfxOut.connect(c).connect(outS()) } return sfxOut;
 }
 function swoop(f1, f2, len, vol = .15, type = 'triangle', at = 0) { // a note that slides from f1 to f2
   const t = AC.currentTime + .005 + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + len);
@@ -55,6 +55,9 @@ const SOUND = {
   retreat: () => { swoop(880, 330, .34, .13, 'triangle'); [0, .08, .16, .24].forEach(a => hiss(900, 500, .04, .14, 'bandpass', .1 + a)) }, // runs home
   poof: () => { hiss(600, 2400, .2, .18); tune([660, 990], .12, .07, .09, 'sine', .05) },
   boss: () => { swoop(160, 34, .8, .26, 'sine'); hiss(900, 120, .7, .2, 'lowpass'); tune([523, 659, 784, 1047, 1319], .34, .1, .13, 'triangle', .35) },
+  /* menus: a wooden tick, a turning page, a door closing */
+  tap: () => { swoop(700, 480, .05, .12, 'triangle'); hiss(1800, 900, .025, .08) }, tab: () => { swoop(560, 840, .07, .11, 'triangle'); hiss(2400, 3400, .06, .09, 'highpass') }, back: () => swoop(520, 300, .09, .12, 'triangle'),
+  go: () => tune([523, 784], .12, .07, .13), on: () => tune([660, 990], .08, .06, .1), off: () => tune([660, 440], .08, .06, .1), no: () => swoop(220, 170, .1, .12, 'triangle'),
   /* the player */
   pick: () => swoop(620, 760, .06, .09, 'triangle'), coin: () => tune([1319, 1760], .12, .06, .09, 'sine'), star1: () => tune([784, 1175], .4, .07, .09), star2: () => tune([988, 1319], .4, .07, .09), star3: () => tune([1175, 1568, 2093], .5, .07, .09),
   win: () => { // a real victory tune: drum roll, fanfare, gong and applause
@@ -71,3 +74,12 @@ function sfx(k, gap = .07) { // one sound at a time of each kind, and never more
   sfxLast[k] = t; sfxBusy.push(t + .16); try { SOUND[k]() } catch { }
 }
 const sfxHit = e => sfx(METAL.includes(e.k) ? 'clang' : MUD[e.k].who ? 'bonk' : 'soft', .09);
+
+/* Every button in the menus answers a tap. Answers, heroes in the tray and squares on the field already have sounds of their own. */
+const uiSound = b => {
+  const d = b.dataset, a = d.do; if (d.o !== undefined || d.q !== undefined || d.lore !== undefined || d.k && !d.story || d.read || d.vol) return '';
+  if (['x', 'close', 'back1', 'map', 'cancel', 'storyx', 'gdone', 'home'].includes(a)) return 'back'; if (d.tab || d.stab || d.mtab || d.lv || d.sub || d.w || d.isle !== undefined) return 'tab';
+  if (['mus', 'snd', 'spook', 'anim', 'music', 'auto2', 'easy', 'snd2', 'voice'].includes(a) || d.gon) return b.getAttribute('aria-pressed') === 'true' ? 'off' : 'on';
+  if (['next1', 'cont', 'nextst', 'again', 'makep', 'next'].includes(a) || b.id === 'gogo' || d.hard || b.classList.contains('pgo')) return 'go'; return 'tap'
+};
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button,[data-isle]'); if (!b) return; if (b.disabled) return; const k = uiSound(b); if (k) sfx(k, .03) }, true);

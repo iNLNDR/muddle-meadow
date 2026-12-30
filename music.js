@@ -14,6 +14,13 @@ const TUNES = {
 const music = { on: null, step: 0, at: 0, vol: null, timer: 0 };
 const hz = (t, d, oct = 0) => { d--; const s = t.sc, n = s.length; return 440 * 2 ** ((t.root - 69 + s[((d % n) + n) % n] + 12 * (Math.floor(d / n) + oct)) / 12) };
 function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume()?.catch?.(() => { }); return AC } catch { return null } }
+/* Two volumes, 0 to 100, kept on this device. At the starting values the effects are clearly louder than the music. */
+const VOLKEY = 'muddle-meadow-volume', LOUD = { m: 50, s: 80 }; try { const v = JSON.parse(localStorage.getItem(VOLKEY)); for (const k of ['m', 's']) if (v && v[k] >= 0 && v[k] <= 100) LOUD[k] = +v[k] } catch { }
+const musicGain = () => .38 * (LOUD.m / 50) ** 1.6, soundGain = () => 1.15 * (LOUD.s / 80) ** 1.6; let outAC = null, outBus = null, outNode = null;
+function outS() { // every effect goes through here, then through a limiter
+  if (outAC !== AC) { outAC = AC; outNode = AC.createGain(); outNode.gain.value = soundGain(); const c = AC.createDynamicsCompressor(); c.threshold.value = -6; c.ratio.value = 16; c.attack.value = .002; c.release.value = .1; c.knee.value = 4; const t = AC.createGain(); t.gain.value = .8; outNode.connect(c).connect(t).connect(AC.destination) } return outNode;
+}
+function setLoud(k, v) { LOUD[k] = Math.max(0, Math.min(100, Math.round(+v) || 0)); try { localStorage.setItem(VOLKEY, JSON.stringify(LOUD)) } catch { } if (k === 's' && outNode) outNode.gain.setTargetAtTime(soundGain(), AC.currentTime, .03); if (k === 'm') duck(!$('ov').hidden && !document.querySelector('[data-vol]:active')) }
 const waves = {}; // pulse waves: thin (.125), hollow (.25) and square (.5)
 function pulse(d) { if (!waves[d]) { const n = 24, re = new Float32Array(n), im = new Float32Array(n); for (let i = 1; i < n; i++) im[i] = 2 / (i * Math.PI) * Math.sin(i * Math.PI * d); waves[d] = AC.createPeriodicWave(re, im) } return waves[d] }
 // one voice. f may be a list, stepped through quickly the way old consoles faked chords and slides
@@ -58,26 +65,26 @@ function play(name) { // safe to call at any time; sound begins after the first 
   if (!music.vol) { music.vol = AC.createGain(); music.vol.gain.value = .0001; const c = AC.createDynamicsCompressor(); music.vol.connect(c).connect(AC.destination) }
   duck(!$('ov').hidden); if (!music.timer) music.timer = setInterval(beat, 90);
 }
-const duck = low => { if (music.vol) music.vol.gain.setTargetAtTime(P.mus ? low ? .2 : .62 : 0, AC.currentTime, .15) };
+const duck = low => { if (music.vol) music.vol.gain.setTargetAtTime(P.mus ? musicGain() * (low ? .4 : 1) : 0, AC.currentTime, .15) };
 function quiet() { clearInterval(music.timer); music.timer = 0; if (music.vol) duck(1) }
 /* a short flourish in the style of the island: gong for a win, drums for a placement */
-function flourish(w) { if (!P.snd || !audio()) return; try { const t = TUNES['w' + w] || TUNES.home, at = AC.currentTime + .02; [1, 3, 4, 5, 6, 8].forEach((n, i) => VOICE[t.v](hz(t, n), at + i * .1, .3, .16, AC.destination)); VOICE.gong(hz(t, 1, -2), at + .6, .28, AC.destination); [0, .1, .2, .3, .6].forEach(x => VOICE.drum('D', at + x, .3, AC.destination)) } catch { } }
-const drumTap = () => { if (P.snd && audio()) try { VOICE.drum('D', AC.currentTime, .4, AC.destination); VOICE.drum('t', AC.currentTime + .09, .4, AC.destination) } catch { } };
+function flourish(w) { if (!P.snd || !audio()) return; try { const t = TUNES['w' + w] || TUNES.home, at = AC.currentTime + .02; [1, 3, 4, 5, 6, 8].forEach((n, i) => VOICE[t.v](hz(t, n), at + i * .1, .3, .16, outS())); VOICE.gong(hz(t, 1, -2), at + .6, .28, outS()); [0, .1, .2, .3, .6].forEach(x => VOICE.drum('D', at + x, .3, outS())) } catch { } }
+const drumTap = () => { if (P.snd && audio()) try { VOICE.drum('D', AC.currentTime, .4, outS()); VOICE.drum('t', AC.currentTime + .09, .4, outS()) } catch { } };
 
 /* spooky sounds, all 8-bit. Never used for pre-school, or when switched off */
 const slide = (a, b, n) => Array.from({ length: n }, (_, i) => a * (b / a) ** (i / (n - 1)));
 const scary = () => P.snd && P.spook && P.lv > 0 && audio();
 const EERIE = {
-  howl: t => note([...slide(220, 520, 9), ...Array.from({ length: 14 }, (_, i) => 520 + (i % 2) * 14), ...slide(510, 250, 12)], t, 2.1, .25, .045, AC.destination, .06, 1),
-  bell: t => { for (const i of [0, 1.1, 2.2]) { note(147, t + i, 1, 'triangle', .16, AC.destination); note(352, t + i, .6, .125, .025, AC.destination) } },
-  wind: t => { for (let i = 0; i < 6; i++) tap(t + i * .3, .012 + .012 * Math.sin(i / 5 * Math.PI), .34, 14 - i, AC.destination) },
-  steps: t => { for (let i = 0; i < 5; i++) { tap(t + i * .42, .05, .07, 26, AC.destination); note([90, 60], t + i * .42, .08, 'triangle', .18, AC.destination) } },
-  hoot: t => { for (const [i, l] of [[0, .16], [.3, .16], [.52, .5]]) note([330, 310], t + i, l, 'triangle', .13, AC.destination, .08) },
-  moan: t => note([...slide(190, 130, 10), ...slide(130, 165, 6), ...slide(165, 95, 12)], t, 1.8, .5, .03, AC.destination, .065, 1),
-  creak: t => note(Array.from({ length: 22 }, (_, i) => 70 + i * 5 + (i % 3) * 30), t, .9, .125, .035, AC.destination, .04, 1),
-  thunder: t => { tap(t, .16, .5, 18, AC.destination); tap(t + .35, .09, 1.3, 44, AC.destination) },
-  scream: t => note(Array.from({ length: 16 }, (_, i) => 900 + (i % 2) * 220 - i * 28), t, .6, .25, .035, AC.destination, .035, 1),
-  laugh: t => { for (let i = 0; i < 6; i++) note([300 - i * 22, 230 - i * 20], t + i * .15, .11, .25, .05, AC.destination, .05) }
+  howl: t => note([...slide(220, 520, 9), ...Array.from({ length: 14 }, (_, i) => 520 + (i % 2) * 14), ...slide(510, 250, 12)], t, 2.1, .25, .045, outS(), .06, 1),
+  bell: t => { for (const i of [0, 1.1, 2.2]) { note(147, t + i, 1, 'triangle', .16, outS()); note(352, t + i, .6, .125, .025, outS()) } },
+  wind: t => { for (let i = 0; i < 6; i++) tap(t + i * .3, .012 + .012 * Math.sin(i / 5 * Math.PI), .34, 14 - i, outS()) },
+  steps: t => { for (let i = 0; i < 5; i++) { tap(t + i * .42, .05, .07, 26, outS()); note([90, 60], t + i * .42, .08, 'triangle', .18, outS()) } },
+  hoot: t => { for (const [i, l] of [[0, .16], [.3, .16], [.52, .5]]) note([330, 310], t + i, l, 'triangle', .13, outS(), .08) },
+  moan: t => note([...slide(190, 130, 10), ...slide(130, 165, 6), ...slide(165, 95, 12)], t, 1.8, .5, .03, outS(), .065, 1),
+  creak: t => note(Array.from({ length: 22 }, (_, i) => 70 + i * 5 + (i % 3) * 30), t, .9, .125, .035, outS(), .04, 1),
+  thunder: t => { tap(t, .16, .5, 18, outS()); tap(t + .35, .09, 1.3, 44, outS()) },
+  scream: t => note(Array.from({ length: 16 }, (_, i) => 900 + (i % 2) * 220 - i * 28), t, .6, .25, .035, outS(), .035, 1),
+  laugh: t => { for (let i = 0; i < 6; i++) note([300 - i * 22, 230 - i * 20], t + i * .15, .11, .25, .05, outS(), .05) }
 };
 function eerie(k) { if (scary()) try { EERIE[k](AC.currentTime + .02) } catch { } }
 addEventListener('click', () => { if (!music.live) { music.live = 1; play(music.on) } else if (AC && AC.state === 'suspended' && !document.hidden) AC.resume() }, true);

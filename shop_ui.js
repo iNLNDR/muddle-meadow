@@ -31,7 +31,7 @@ const itemPic = (k, s) => svgi({ pouch: '<path d="M14 16h20q10 12 6 24H8Q4 28 14
 function buy(ware, sure) {
   const [t, k] = ware.split(':'), info = t === 'h' ? [HERO[k].f, '', PREMIUM[k]] : { c: CLOTHS, a: AURAS, p: PETS, i: ITEMS }[t][k], c = info[2], own = t === 'h' ? P.own.includes(k) : t !== 'i' && P.has.includes(k);
   if (own) { // already yours: use it, or put it away
-    if (t === 'h') return story(k, () => shop()); if (t === 'c') { P.wear[model] = P.wear[model] === k ? '' : k; reDress(model) } if (t === 'a') P.glow[model] = P.glow[model] === k ? '' : k; if (t === 'p') P.pet = P.pet === k ? '' : k; SFX.place(); save(); return keepScroll(shop);
+    if (t === 'h') return story(k, () => shop()); if (t === 'c') { P.wear[model] = P.wear[model] === k ? '' : k; reDress(model) } if (t === 'a') P.glow[model] = P.glow[model] === k ? '' : k; if (t === 'p') P.pet = P.pet === k ? '' : k; SFX.place(); sfx('coin'); save(); return keepScroll(shop);
   }
   if (t === 'i' && (P.bag[k] || 0) >= 9) { $('shoptip').textContent = `Your bag is full of ${info[0]}. Use some first.`; return }
   if (P.coins < c) { SFX.bad(); return panel(`<div class="end"><h2>${esc(info[0])}</h2><p>This costs <b>${c} coins</b> and you have ${P.coins}. You need ${c - P.coins} more. Win battles, answer questions and learn hero stories to earn them.</p><button class="go" data-do="close">OK</button></div>`) }
@@ -57,15 +57,24 @@ function ask(id, sure) {
   panel(`<div class="end"><div class="bigticket">${ic(g.i, 84)}<b>${esc(g.n)}</b><span>for ${esc(P.name)}</span></div><p>Show this ticket to a grown-up. They can say yes under <b>Grown-ups</b> on the rewards page.</p><button class="go" data-do="close">Great!</button></div>`); gifts();
 }
 async function scramble(t) { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('muddle-meadow ' + t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') } catch { let h = 7; for (const c of 'mm' + t) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 'x' + h.toString(36) } }
-let gateOpen = 0;
-function gate(msg = '') {
-  if (gateOpen > Date.now()) return parents(); const first = !FAM.pin;
-  panel(`<div class="end"><h2>For grown-ups</h2><p>${first ? 'Choose a 4-digit code. It keeps children from approving their own rewards. Do not use the code of a bank card or phone.' : 'Type your 4-digit reward code.'}</p><label for="gpin">Reward code</label><input id="gpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><p id="gmsg" role="alert">${msg}</p><button class="go" data-do="gatein">${first ? 'Save code' : 'Open'}</button>${first ? '' : '<button class="alt" data-do="gatelost">I forgot the code</button>'}<button class="alt" data-do="close">Cancel</button></div>`); $('gpin').focus();
+/* One 4-digit code protects everything for grown-ups: rewards, progress, moving, resetting and deleting. The page locks again when it is closed. */
+let gateOpen = 0, gateTo = 'gifts', sum = null;
+const grown = () => gateOpen > Date.now(), enter = () => (gateTo === 'adults' ? adults : parents)();
+function gate(msg = '', to = gateTo) {
+  gateTo = to; if (grown()) return enter(); const first = !FAM.pin;
+  panel(`<div class="end"><h2>For grown-ups</h2><p>${first ? 'Choose a 4-digit code. It keeps children away from rewards, resetting and deleting. Do not use the code of a bank card or phone.' : 'Type your 4-digit grown-up code.'}</p><label for="gpin">Grown-up code</label><input id="gpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"><p id="gmsg" role="alert">${msg}</p><button class="go" data-do="gatein">${first ? 'Save code' : 'Open'}</button>${first ? '' : '<button class="alt" data-do="gatelost">I forgot the code</button>'}<button class="alt" data-do="close">Cancel</button></div>`); $('gpin').focus();
 }
-async function gateIn() { const v = $('gpin').value; if (!/^\d{4}$/.test(v)) { $('gmsg').textContent = 'Please type 4 digits.'; return } const h = await scramble(v); if (!FAM.pin) { FAM.pin = h; saveFam() } else if (FAM.pin !== h) { $('gpin').value = ''; $('gmsg').textContent = 'That code is not right.'; SFX.bad(); return } gateOpen = Date.now() + 5 * 6e4; parents() }
+async function gateIn() { const v = $('gpin').value; if (!/^\d{4}$/.test(v)) { $('gmsg').textContent = 'Please type 4 digits.'; return } const h = await scramble(v); if (!FAM.pin) { FAM.pin = h; saveFam() } else if (FAM.pin !== h) { $('gpin').value = ''; $('gmsg').textContent = 'That code is not right.'; SFX.bad(); return } gateOpen = Date.now() + 10 * 6e4; enter() }
+function gateLost(msg = '') { // a sum that is easy with a calculator and hard for a child in a hurry
+  sum = [rint(23, 89), rint(23, 89)]; panel(`<div class="end"><h2>Forgot the code?</h2><p style="padding:0 44px">Solve this to choose a new code. You may use a calculator. Waiting reward requests are cancelled and the coins go back.</p><label for="gsum">${sum[0]} × ${sum[1]} = ?</label><input id="gsum" inputmode="numeric" maxlength="5" autocomplete="off"><p id="gmsg" role="alert">${msg}</p><button class="go" data-do="gatesum">Check</button><button class="alt" data-do="close">Cancel</button></div>`); $('gsum').focus();
+}
+function gateSum() {
+  if (!sum) return; if (+$('gsum').value !== sum[0] * sum[1]) { SFX.bad(); return gateLost('That is not right. Here is a new one.') } sum = null;
+  FAM.pin = ''; saveFam(); ALLP.forEach(p => { let n = 0; p.claims.forEach(c => { if (c.st === 'asked') { c.st = 'no'; n++ } }); if (n) { p.ts = Date.now(); cloud.push(p) } }); local(); gate('The old code is gone. Choose a new one.');
+}
 function parents() {
   const wait = ALLP.flatMap(p => p.claims.filter(c => c.st === 'asked' || c.st === 'ok').map(c => ({ p, c })));
-  panel(`<div class="end left fam"><h2>Rewards for grown-ups</h2><h3>Requests</h3>${wait.length ? wait.map(({ p, c }) => `<div class="req">${ic(c.i, 44)}<span><b>${esc(c.n)}</b>${esc(p.name)}, ${c.c} coins, ${new Date(c.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>${c.st === 'asked' ? `<button class="yes2" data-claim="${p.id}|${c.id}|ok">Yes</button><button class="no2" data-claim="${p.id}|${c.id}|no">No</button>` : `<button class="yes2" data-claim="${p.id}|${c.id}|done">Given</button>`}</div>`).join('') : '<p>Nothing is waiting.</p>'}
+  panel(`<div class="end left fam adm"><h2>Rewards for grown-ups</h2><h3>Requests</h3>${wait.length ? wait.map(({ p, c }) => `<div class="req">${ic(c.i, 44)}<span><b>${esc(c.n)}</b>${esc(p.name)}, ${c.c} coins, ${new Date(c.at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>${c.st === 'asked' ? `<button class="yes2" data-claim="${p.id}|${c.id}|ok">Yes</button><button class="no2" data-claim="${p.id}|${c.id}|no">No</button>` : `<button class="yes2" data-claim="${p.id}|${c.id}|done">Given</button>`}</div>`).join('') : '<p>Nothing is waiting.</p>'}
   <h3>Your reward list</h3><p>Change the name, the price in coins, and how many times a week each child can ask. A level earns about 20 to 150 coins the first time. Changes save by themselves.</p>
   <div class="edit">${FAM.gifts.map(g => `<div class="gr"><button class="tick" data-gon="${g.id}" aria-pressed="${!!g.on}" aria-label="Show ${esc(g.n)}">${g.on ? 'On' : 'Off'}</button><label>Reward<input id="gn-${g.id}" data-gf="n" maxlength="40" value="${esc(g.n)}"></label><label>Coins<input id="gc-${g.id}" data-gf="c" inputmode="numeric" maxlength="5" value="${g.c}"></label><label>A week<input id="gw-${g.id}" data-gf="w" inputmode="numeric" maxlength="2" value="${g.w}"></label><button class="no2" data-gdel="${g.id}">Remove</button></div>`).join('')}</div>
   <button class="alt" data-do="gadd">Add a reward</button><button class="alt" data-do="gnew">Change the code</button><button class="go" data-do="gdone">Done</button></div>`);
@@ -74,6 +83,7 @@ document.addEventListener('change', e => { const f = e.target.dataset && e.targe
 function claimSet(s) { const [pid, cid, st] = s.split('|'), p = ALLP.find(p => p.id === pid), c = p && p.claims.find(c => c.id === cid); if (!c) return; c.st = st; if (p === P) settle(); p.ts = Date.now(); local(); cloud.push(p); const y = $('box').scrollTop; parents(); $('box').scrollTop = y }
 
 /* ---------- start ---------- */
+if (navigator.standalone || matchMedia('(display-mode:standalone),(display-mode:minimal-ui)').matches) document.documentElement.classList.add('app'); // opened from the Home Screen
 document.querySelectorAll('[data-ic]').forEach(e => { e.innerHTML = ic(e.dataset.ic, 34) }); $('gear').innerHTML = ic('gear', 32); dressAll();
 function start(s) { // opens where the last player left off
   if (s && s.P) { const p = tidy(s.P), i = ALLP.findIndex(x => x.id === p.id); if (i < 0) ALLP.push(p); else ALLP[i] = p; P = p }
